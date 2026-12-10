@@ -1,1 +1,1 @@
-# machipelago
+# macipelago
