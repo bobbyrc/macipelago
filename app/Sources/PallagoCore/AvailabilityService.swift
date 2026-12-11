@@ -19,7 +19,7 @@ public struct HelperConfig: Sendable {
     self.environment = environment
   }
 
-  // shortcut: finds the helper next to the source checkout, replace with the bundled Python in plan 3
+  // Used by `swift run`; the app bundle uses `bundled`.
   public static func development() -> HelperConfig? {
     var repo = URL(fileURLWithPath: #filePath)
     for _ in 0..<4 { repo.deleteLastPathComponent() }
@@ -34,6 +34,26 @@ public struct HelperConfig: Sendable {
     env["SKIP_REQUIREMENTS_UPDATE"] = "1"
     env["PYTHONPATH"] = archipelago.path
     return HelperConfig(executable: python, arguments: [script.path], workingDirectory: archipelago, environment: env)
+  }
+
+  /// The helper and its bundled Python inside an app's Resources; nil unless all three exist.
+  /// The environment mirrors `packaging/smoke.py`, which checks the same setup before release.
+  public static func bundled(resources: URL, userDirectory: URL,
+                             inherited: [String: String] = ProcessInfo.processInfo.environment) -> HelperConfig? {
+    let python = resources.appendingPathComponent("python/bin/python3.13")
+    let archipelago = resources.appendingPathComponent("Archipelago")
+    let script = resources.appendingPathComponent("helper/availability_helper.py")
+    let fm = FileManager.default
+    guard [python, archipelago, script].allSatisfy({ fm.fileExists(atPath: $0.path) }) else { return nil }
+    var env = inherited.filter { !$0.key.hasPrefix("PYTHON") }
+    env.merge([
+      "SKIP_REQUIREMENTS_UPDATE": "1",
+      "PYTHONPATH": archipelago.path,
+      "PYTHONNOUSERSITE": "1",
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PALLAGO_AP_USER_DIR": userDirectory.path,
+    ]) { _, new in new }
+    return HelperConfig(executable: python, arguments: [script.path], workingDirectory: userDirectory, environment: env)
   }
 }
 

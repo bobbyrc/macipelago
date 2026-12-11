@@ -47,3 +47,41 @@ import Testing
   #expect(config.environment["SKIP_REQUIREMENTS_UPDATE"] == "1")
   #expect(config.environment["PYTHONPATH"] == config.workingDirectory.path)
 }
+
+/// Creates empty files at the bundle paths `HelperConfig.bundled` checks; returns the resources root.
+private func makeBundleResources(python: Bool) throws -> URL {
+  let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  try FileManager.default.createDirectory(at: root.appendingPathComponent("Archipelago"), withIntermediateDirectories: true)
+  var files = ["helper/availability_helper.py"]
+  if python { files.append("python/bin/python3.13") }
+  for file in files {
+    let url = root.appendingPathComponent(file)
+    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    FileManager.default.createFile(atPath: url.path, contents: nil)
+  }
+  return root
+}
+
+@Test func bundledConfigPointsAtResources() throws {
+  let root = try makeBundleResources(python: true)
+  defer { try? FileManager.default.removeItem(at: root) }
+  let user = URL(fileURLWithPath: "/u/Archipelago")
+  let config = try #require(HelperConfig.bundled(resources: root, userDirectory: user, inherited: ["PYTHONHOME": "/x", "HOME": "/h"]))
+  #expect(config.executable.path == root.appendingPathComponent("python/bin/python3.13").path)
+  #expect(config.arguments == [root.appendingPathComponent("helper/availability_helper.py").path])
+  #expect(config.workingDirectory.path == user.path)
+  #expect(config.environment == [
+    "HOME": "/h",
+    "SKIP_REQUIREMENTS_UPDATE": "1",
+    "PYTHONPATH": root.appendingPathComponent("Archipelago").path,
+    "PYTHONNOUSERSITE": "1",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PALLAGO_AP_USER_DIR": user.path,
+  ])
+}
+
+@Test func bundledConfigIsNilWithoutPython() throws {
+  let root = try makeBundleResources(python: false)
+  defer { try? FileManager.default.removeItem(at: root) }
+  #expect(HelperConfig.bundled(resources: root, userDirectory: root, inherited: [:]) == nil)
+}

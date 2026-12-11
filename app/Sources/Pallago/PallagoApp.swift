@@ -149,7 +149,20 @@ func runProbe(_ args: [String]) async -> Never {
 
 @MainActor
 private func makeAvailabilityService(_ store: SessionStore) -> AvailabilityService {
-  AvailabilityService(store: store, launch: { try HelperConfig.development().map(HelperProcess.launch) })
+  AvailabilityService(store: store, launch: {
+    let userDirectory = archipelagoUserDirectory()
+    guard let resources = Bundle.main.resourceURL,
+          let bundled = HelperConfig.bundled(resources: resources, userDirectory: userDirectory) else {
+      return try HelperConfig.development().map(HelperProcess.launch)
+    }
+    try FileManager.default.createDirectory(at: userDirectory, withIntermediateDirectories: true)
+    return try HelperProcess.launch(bundled)
+  })
+}
+
+private func archipelagoUserDirectory() -> URL {
+  FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    .appendingPathComponent("Pallago/Archipelago")
 }
 
 private func writeError(_ text: String) {
