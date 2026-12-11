@@ -139,6 +139,15 @@ class HelperProcess(unittest.TestCase):
         self.assertEqual(len(out), 1)
         self.assertEqual((out[0]["event"], out[0]["reason"]), ("unavailable", reason))
 
+    def test_start_missing_field_replies_failed(self):
+        msg = json.loads(self.start(GAME))
+        del msg["locations"]
+        p, out = self.run_helper([json.dumps(msg) + "\n"])
+        self.assertEqual(p.returncode, 0)
+        self.assertEqual(len(out), 1)
+        self.assertEqual((out[0]["event"], out[0]["reason"]), ("unavailable", "failed"))
+        self.assertIn("locations", out[0]["detail"])
+
     def test_game_without_adapter(self):
         self.assert_unavailable("Hollow Knight", "no_adapter")
 

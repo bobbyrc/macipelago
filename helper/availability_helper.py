@@ -1,9 +1,10 @@
 """Long-lived availability helper: newline-delimited JSON on stdin/stdout (see the wire format in the plan).
 
-Archipelago is imported lazily so that nothing it prints reaches the real stdout, which __main__ swaps out first.
+Archipelago is imported lazily so that nothing it prints reaches the real stdout, which __main__ redirects at the fd level first.
 """
 import json
 import logging
+import os
 import sys
 import tempfile
 import traceback
@@ -88,7 +89,7 @@ def serve(stdin: TextIO, out: TextIO) -> None:
             except Unavailable as e:
                 unavailable(e)
             except KeyError as e:
-                print(f"start missing field {e}", file=sys.stderr)
+                unavailable(Unavailable("failed", f"start missing field {e.args[0]}"))
         elif cmd == "items":
             if session is None:
                 continue
@@ -105,6 +106,8 @@ def serve(stdin: TextIO, out: TextIO) -> None:
 
 
 if __name__ == "__main__":
-    out = sys.stdout
-    sys.stdout = sys.stderr  # UT and Archipelago print; keep the protocol channel clean
+    # Keep fd 1 for the protocol only: C extensions and child processes write to fd 1 directly.
+    out = os.fdopen(os.dup(1), "w")
+    os.dup2(2, 1)
+    sys.stdout = sys.stderr
     serve(sys.stdin, out)
