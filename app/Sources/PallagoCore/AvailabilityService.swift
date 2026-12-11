@@ -184,9 +184,13 @@ public final class HelperProcess: HelperChannel, @unchecked Sendable {
     try channel?.send(try encodeHelperRequest(.items(s.items.map(\.network))))
     itemsSent = s.items.count
     awaiting += 1
+    armDeadline()
+  }
+
+  private func armDeadline() {
     let (t, r) = (token, replies)
     Task { @MainActor [weak self, sleep, replyDeadline] in
-      try? await sleep(replyDeadline)
+      guard (try? await sleep(replyDeadline)) != nil else { return }
       self?.deadlinePassed(token: t, repliesAtArm: r)
     }
   }
@@ -204,7 +208,9 @@ public final class HelperProcess: HelperChannel, @unchecked Sendable {
     guard mine == token, let event = decodeHelperEvent(line) else { return }
     replies += 1
     switch event {
-    case .available: awaiting = max(0, awaiting - 1)
+    case .available:
+      awaiting = max(0, awaiting - 1)
+      if awaiting > 0 { armDeadline() }   // the next outstanding request needs its own deadline
     case .unavailable: awaiting = 0
     }
     apply(event, to: &store.state)

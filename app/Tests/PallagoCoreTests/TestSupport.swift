@@ -28,6 +28,10 @@ final class ManualSleeper: @unchecked Sendable {
   private var waiting: [CheckedContinuation<Void, Never>] = []
   func sleep(_ d: Duration) async { await withCheckedContinuation { c in lock.withLock { waiting.append(c) } } }
   var pending: Int { lock.withLock { waiting.count } }
+  func fireFirst() {
+    let first = lock.withLock { waiting.isEmpty ? nil : waiting.removeFirst() }
+    first?.resume()
+  }
   func fire() {
     let all = lock.withLock { defer { waiting = [] }; return waiting }
     all.forEach { $0.resume() }

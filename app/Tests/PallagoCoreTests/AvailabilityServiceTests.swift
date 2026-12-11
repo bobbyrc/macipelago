@@ -203,6 +203,7 @@ final class FakeChannel: HelperChannel, @unchecked Sendable {
   await eventually { store.state.availability == .ready([11]) }
   await eventually { sleeper.pending == 1 }
   sleeper.fire()
+  await eventually { sleeper.pending == 0 }
   try? await Task.sleep(for: .milliseconds(50))
   #expect(store.state.availability == .ready([11]))
   #expect(!fake.isStopped)
@@ -217,6 +218,7 @@ final class FakeChannel: HelperChannel, @unchecked Sendable {
   await eventually { store.state.availability == .off(AvailabilityNote.forReason("no_adapter")) }
   await eventually { sleeper.pending == 1 }
   sleeper.fire()
+  await eventually { sleeper.pending == 0 }
   try? await Task.sleep(for: .milliseconds(50))
   #expect(store.state.availability == .off(AvailabilityNote.forReason("no_adapter")))
   #expect(!fake.isStopped)
@@ -230,11 +232,26 @@ final class FakeChannel: HelperChannel, @unchecked Sendable {
   store.state.slotData = .object(["x": .int(1)])
   service.sessionChanged()
   await eventually { sleeper.pending == 2 }
-  // Fire only the stale timer by letting the second channel have replied first.
-  second.push(#"{"event":"available","locations":[12]}"#)
-  await eventually { store.state.availability == .ready([12]) }
-  sleeper.fire()
+  sleeper.fireFirst()   // the stale timer; the second channel is still awaiting with no reply
+  await eventually { sleeper.pending == 1 }
   try? await Task.sleep(for: .milliseconds(50))
   #expect(!second.isStopped)
-  #expect(store.state.availability == .ready([12]))
+  #expect(store.state.availability == .working)
+}
+
+@Test @MainActor func secondOutstandingRequestStillHasDeadline() async {
+  let fake = FakeChannel(), sleeper = ManualSleeper()
+  let store = connectedStore()
+  let service = AvailabilityService(store: store, launch: Launcher([fake]).launch, sleep: sleeper.sleep)
+  service.sessionChanged()
+  store.state.items.append(ReceivedItem(id: 0, name: "Rare Candy", from: "Mara", network: NetworkItem(item: 5, location: 10, player: 2, flags: 0)))
+  service.sessionChanged()
+  #expect(fake.commands == ["start", "items", "items"])
+  fake.push(#"{"event":"available","locations":[11]}"#)
+  await eventually { store.state.availability == .ready([11]) }
+  await eventually { sleeper.pending == 3 }
+  sleeper.fire()
+  await eventually { store.state.availability == .off(AvailabilityNote.failed) }
+  #expect(store.state.availability == .off(AvailabilityNote.failed))
+  #expect(fake.isStopped)
 }
