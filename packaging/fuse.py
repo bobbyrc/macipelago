@@ -19,6 +19,7 @@ ALLOW_DIFFER = [
     "bin/python3*-config",
     "*.dist-info/RECORD",
     "*.dist-info/WHEEL",
+    "*.dist-info/direct_url.json",
 ]
 THIN = {b"\xfe\xed\xfa\xcf", b"\xcf\xfa\xed\xfe"}
 FAT = {b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca"}
