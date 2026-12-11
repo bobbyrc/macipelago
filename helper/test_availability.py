@@ -95,13 +95,17 @@ class HelperProcess(unittest.TestCase):
     def run_helper(self, lines):
         env = {**os.environ, "SKIP_REQUIREMENTS_UPDATE": "1", "PYTHONPATH": AP_DIR}
         t = time.perf_counter()
+        err = tempfile.TemporaryFile(mode="w+")  # a file, not a pipe: noisy stderr must never block the helper
         proc = subprocess.Popen([sys.executable, HELPER], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, text=True, cwd=AP_DIR, env=env)
+                                stderr=err, text=True, cwd=AP_DIR, env=env)
         proc.stdin.write("".join(lines))
         proc.stdin.close()
         first = proc.stdout.readline()
         self.first_reply = time.perf_counter() - t
-        stdout, stderr = proc.communicate(timeout=120)
+        stdout, _ = proc.communicate(timeout=120)
+        err.seek(0)
+        stderr = err.read()
+        err.close()
         self.elapsed = time.perf_counter() - t
         p = subprocess.CompletedProcess(proc.args, proc.returncode, first + stdout, stderr)
         return p, [json.loads(l) for l in p.stdout.splitlines()]
