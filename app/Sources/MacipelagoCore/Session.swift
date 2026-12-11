@@ -102,7 +102,8 @@ public func apply(_ packet: ServerPacket, to state: inout SessionState, now: Dat
     }
 
   case .printJSON(let type, _, let receiving, let item):
-    guard type == "ItemSend", let receiving, let item else { return }
+    // ItemCheat: an item the room's host gave by console command; its sender is slot 0, shown as "Server".
+    guard type == "ItemSend" || type == "ItemCheat", let receiving, let item else { return }
     let name = itemName(item.item, game: state.slotGames[receiving], data: state.data)
     if receiving == state.slot {
       record(.received, item: name, otherPlayer: state.players[item.player] ?? "Server", at: now, in: &state)

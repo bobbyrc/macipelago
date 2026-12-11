@@ -102,6 +102,16 @@ private func makeBase() -> SessionState {
   #expect(state.activity[0].otherPlayer == "Bridge")
 }
 
+@Test func hostGivenItemShowsAsReceivedFromServer() {
+  var state = makeBase()
+  apply(.printJSON(type: "ItemCheat", data: [], receiving: 1,
+                   item: NetworkItem(item: 5, location: -1, player: 0, flags: 0)), to: &state, now: now)
+  #expect(state.activity.count == 1)
+  #expect(state.activity[0].kind == .received)
+  #expect(state.activity[0].otherPlayer == "Server")
+  #expect(state.activity[0].item == "Rare Candy")
+}
+
 @Test func activityIsCappedAtTwoHundredWithUniqueIDs() {
   var state = makeBase()
   for _ in 0..<201 {
