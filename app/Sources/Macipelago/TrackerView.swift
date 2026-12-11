@@ -42,7 +42,7 @@ struct TrackerView: View {
                 overrides[region.name] = !expanded
               }
               if expanded {
-                ForEach(region.checks) { CheckRow(check: $0) }
+                ForEach(region.checks) { CheckRow(check: $0, availabilityReady: availability.isReady) }
               }
             }
           }
@@ -148,6 +148,7 @@ private struct RegionRow: View {
 
 private struct CheckRow: View {
   let check: Check
+  let availabilityReady: Bool
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
@@ -160,11 +161,12 @@ private struct CheckRow: View {
         .foregroundStyle(Theme.color(check.done ? .muted : .text, scheme))
       Spacer()
       if check.available { Pill(text: "available", style: .accent) }
+      else if availabilityReady && !check.done { Pill(text: "not yet reachable", style: .muted) }
     }
     .font(.system(size: 13))
     .padding(.leading, 36).padding(.trailing, 16).padding(.vertical, 7)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("\(check.name), \(check.done ? "done" : check.available ? "available" : "not done")")
+    .accessibilityLabel("\(check.name), \(check.done ? "done" : check.available ? "available" : availabilityReady ? "not yet reachable" : "not done")")
   }
 }
 

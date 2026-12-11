@@ -29,7 +29,8 @@ public struct HelperConfig: Sendable {
     let script = repo.appendingPathComponent("helper/availability_helper.py")
     let fm = FileManager.default
     guard [python, archipelago, script].allSatisfy({ fm.fileExists(atPath: $0.path) }) else { return nil }
-    var env = ProcessInfo.processInfo.environment
+    // An inherited PYTHONHOME/PYTHONPATH would point the venv's Python at the wrong libraries.
+    var env = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("PYTHON") }
     env["SKIP_REQUIREMENTS_UPDATE"] = "1"
     env["PYTHONPATH"] = archipelago.path
     return HelperConfig(executable: python, arguments: [script.path], workingDirectory: archipelago, environment: env)

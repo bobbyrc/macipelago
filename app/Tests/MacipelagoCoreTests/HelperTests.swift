@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import MacipelagoCore
 
@@ -35,4 +36,14 @@ import Testing
   let item = NetworkItem(item: 5, location: 10, player: 1, flags: 1)
   apply(.receivedItems(index: 0, items: [item]), to: &state, now: now)
   #expect(state.items[0].network == item)
+}
+
+@Test func developmentConfigDropsInheritedPythonVariables() throws {
+  setenv("PYTHONHOME", "/nonexistent", 1)
+  defer { unsetenv("PYTHONHOME") }
+  // nil when helper/.dev has not been set up on this machine
+  guard let config = HelperConfig.development() else { return }
+  #expect(config.environment["PYTHONHOME"] == nil)
+  #expect(config.environment["SKIP_REQUIREMENTS_UPDATE"] == "1")
+  #expect(config.environment["PYTHONPATH"] == config.workingDirectory.path)
 }

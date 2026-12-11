@@ -29,7 +29,12 @@ struct MacipelagoApp: App {
     // Without an app bundle (`swift run`) the process is not a regular app and shows no window.
     NSApplication.shared.setActivationPolicy(.regular)
     NSApplication.shared.activate(ignoringOtherApps: true)
-    client = APClient(store: store, availability: makeAvailabilityService(store))
+    let client = APClient(store: store, availability: makeAvailabilityService(store))
+    self.client = client
+    // Stops the helper on quit; relying on its stdin EOF alone would leave a hung helper running.
+    NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
+      MainActor.assumeIsolated { client.disconnect() }
+    }
     if CommandLine.arguments.contains("--demo") { store.state = SampleData.emerald }
   }
 
@@ -127,7 +132,7 @@ func runProbe(_ args: [String]) async -> Never {
       switch s.availability {
       case .ready(let ids): print("\(head), \(ids.count) available")
       case .off(let note): print("\(head), availability off: \(note)")
-      case .working: print("\(head), availability off: \(AvailabilityNote.working)")
+      case .working: print("\(head), availability still working after 60 s")
       }
       client.disconnect()
       exit(0)
