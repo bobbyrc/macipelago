@@ -254,3 +254,23 @@ private final class Harness: @unchecked Sendable {
   #expect(channel.sent[0].contains("\"game\":\"Pokemon Emerald\""))
   #expect(channel.isStopped)
 }
+
+@Test @MainActor func connectAgainRestartsHelper() async {
+  let a = FakeTransport(handshake, closes: false)
+  let b = FakeTransport(handshake, closes: false)
+  let h = Harness([a, b])
+  let store = SessionStore()
+  let first = FakeChannel(), second = FakeChannel()
+  let launcher = Launcher([first, second])
+  let service = AvailabilityService(store: store, launch: launcher.launch)
+  let client = APClient(store: store, connectTransport: { try h.open($0) }, availability: service)
+  let t1 = Task { await client.connect(address: "ws://x:1", slotName: "Bridge", password: nil) }
+  await waitUntil { first.commands == ["start", "items"] }
+  let t2 = Task { await client.connect(address: "ws://x:1", slotName: "Bridge", password: nil) }
+  await waitUntil { second.commands == ["start", "items"] }
+  #expect(first.isStopped)
+  #expect(launcher.launches == 2)
+  client.disconnect()
+  await t1.value
+  await t2.value
+}

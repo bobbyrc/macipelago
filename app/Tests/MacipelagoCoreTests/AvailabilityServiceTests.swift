@@ -11,7 +11,12 @@ final class FakeChannel: HelperChannel, @unchecked Sendable {
 
   init() { (lines, continuation) = AsyncStream<String>.makeStream() }
 
-  func send(_ line: String) throws { lock.withLock { _sent.append(line) } }
+  var failSends = false
+  struct SendFailed: Error {}
+  func send(_ line: String) throws {
+    if failSends { throw SendFailed() }
+    lock.withLock { _sent.append(line) }
+  }
   func stop() { lock.withLock { _stopped = true } }
   func push(_ line: String) { continuation.yield(line) }
   func finish() { continuation.finish() }
@@ -84,6 +89,16 @@ final class FakeChannel: HelperChannel, @unchecked Sendable {
   service.sessionChanged()
   service.sessionChanged()
   #expect(store.state.availability == .off(AvailabilityNote.missingHelper))
+}
+
+@Test @MainActor func sendFailureTurnsAvailabilityOffAndStopsChannel() {
+  let fake = FakeChannel()
+  fake.failSends = true
+  let store = connectedStore()
+  let service = AvailabilityService(store: store, launch: Launcher([fake]).launch)
+  service.sessionChanged()
+  #expect(store.state.availability == .off(AvailabilityNote.failed))
+  #expect(fake.isStopped)
 }
 
 @Test @MainActor func launchFailureShowsFailedNote() {

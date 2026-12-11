@@ -64,6 +64,7 @@ public final class HelperProcess: HelperChannel, @unchecked Sendable {
 
   public static func launch(_ config: HelperConfig) throws -> HelperChannel { try HelperProcess(config) }
 
+  // shortcut: blocking pipe write on the main actor; a helper busy importing can stall the UI if the pipe fills — move writes off the main actor when bundling (plan 3)
   public func send(_ line: String) throws {
     try stdin.fileHandleForWriting.write(contentsOf: Data((line + "\n").utf8))
   }
@@ -101,7 +102,7 @@ public final class HelperProcess: HelperChannel, @unchecked Sendable {
       return
     }
     retire()
-    key = wanted
+    key = wanted   // kept after launch nil/throw or helper exit: no relaunch on every frame; a new connect() retries
     store.state.availability = .working
     let opened: HelperChannel?
     do { opened = try launch() } catch { store.state.availability = .off(AvailabilityNote.failed); return }
