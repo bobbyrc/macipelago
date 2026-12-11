@@ -2,6 +2,7 @@
 # Usage: packaging/check-bundle.sh path/to/Pallago.app
 # Copies the app aside and proves the copy runs, is still validly signed afterwards, and is universal.
 set -uo pipefail
+STEP=init
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP="${1:-}"
 [ -d "$APP" ] || { echo "check-bundle: no such app: ${APP:-<missing argument>}" >&2; exit 1; }

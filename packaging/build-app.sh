@@ -8,7 +8,8 @@ VERSION=0.1.0
 IDENTITY="${PALLAGO_SIGN_IDENTITY:--}"
 APP="$ROOT/build/Pallago.app"
 
-if [ ! -d build/runtime ] || [ helper/pins.env -nt build/runtime ]; then packaging/build-runtime.sh; fi
+C=build/runtime/.complete
+if [ ! -f $C ] || [ helper/pins.env -nt $C ] || [ packaging/build-runtime.sh -nt $C ]; then packaging/build-runtime.sh; fi
 ARCHS=(--arch arm64 --arch x86_64)
 (cd app && swift build -c release "${ARCHS[@]}")
 BIN="$(cd app && swift build -c release "${ARCHS[@]}" --show-bin-path 2>/dev/null)/Pallago"
@@ -18,6 +19,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Pallago"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$(git rev-list --count HEAD)/" packaging/Info.plist > "$APP/Contents/Info.plist"
 ditto build/runtime "$APP/Contents/Resources"
+rm -f "$APP/Contents/Resources/.complete"
 
 sign=(codesign --force --sign "$IDENTITY")
 [ -n "${PALLAGO_SIGN_IDENTITY:-}" ] && sign+=(--options runtime --timestamp)

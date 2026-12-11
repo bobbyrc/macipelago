@@ -52,3 +52,4 @@ cp helper/availability_helper.py helper/adapters.py "$RT/helper/"
 "$RT/python/bin/python3.13" -m compileall -q -j0 --invalidation-mode unchecked-hash "$RT/python" "$RT/Archipelago" "$RT/helper"
 
 du -sh "$RT/python" "$RT/Archipelago" "$RT/helper"
+touch "$RT/.complete"   # last step: build-app.sh treats a runtime without it as partial
