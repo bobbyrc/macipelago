@@ -55,7 +55,7 @@ struct TrackerView: View {
         }
         ProgressBar(done: done, total: total)
       }
-      Segmented(options: TrackerFilter.allCases, label: \.rawValue, selection: $filter)
+      Segmented(options: [.left, .all, .done], label: \.rawValue, selection: $filter)
     }
     .padding(.horizontal, 18).padding(.vertical, 16)
     .overlay(alignment: .bottom) { c(.separator).frame(height: 1) }
@@ -66,6 +66,7 @@ struct TrackerView: View {
     case .done: "Nothing checked yet. Go find something!"
     case .left: "Nothing left. You found it all."
     case .all: "No checks in this game yet."
+    case .available: "Nothing reachable right now. New items will open more up."
     }
     return Text(message)
       .font(.system(size: 13)).foregroundStyle(c(.muted))

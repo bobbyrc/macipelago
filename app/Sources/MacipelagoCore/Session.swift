@@ -57,7 +57,7 @@ public struct SessionState: Equatable, Sendable {
     let names = Dictionary(uniqueKeysWithValues: allLocations.map { id in
       (id, idToName[id] ?? "Location \(id)")
     })
-    return buildRegions(names: names, checked: checked)
+    return buildRegions(names: names, checked: checked, available: available)
   }
 
   public var available: Set<Int> {

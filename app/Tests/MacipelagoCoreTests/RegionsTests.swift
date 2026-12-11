@@ -33,3 +33,18 @@ let emerald = [1: "Route 102 - Item", 2: "Route 102 - Hidden Item", 3: "Petalbur
   #expect(filter(r, by: .all) == r)
 }
 @Test func emptyInputGivesNoRegions() { #expect(buildRegions(names: [:], checked: []).isEmpty) }
+@Test func regionsWithSomethingAvailableSortFirst() {
+  let r = buildRegions(names: emerald, checked: [], available: [1])
+  #expect(r.map(\.name) == ["Route 102", "Other", "Petalburg City"])
+  #expect(r[0].available == 1)
+}
+@Test func availableChecksListFirstAndDoneNeverAvailable() {
+  let r = buildRegions(names: emerald, checked: [2], available: [1, 2])
+  let route = r.first { $0.name == "Route 102" }!
+  #expect(route.checks.map(\.id) == [1, 2])
+  #expect(route.checks.map(\.available) == [true, false])
+}
+@Test func availableFilterKeepsOnlyAvailable() {
+  let r = buildRegions(names: emerald, checked: [], available: [1, 3])
+  #expect(filter(r, by: .available).flatMap(\.checks).map(\.id).sorted() == [1, 3])
+}
