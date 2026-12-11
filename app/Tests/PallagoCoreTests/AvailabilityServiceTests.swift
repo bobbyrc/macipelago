@@ -229,6 +229,7 @@ final class FakeChannel: HelperChannel, @unchecked Sendable {
   let store = connectedStore()
   let service = AvailabilityService(store: store, launch: Launcher([first, second]).launch, sleep: sleeper.sleep)
   service.sessionChanged()
+  await eventually { sleeper.pending == 1 }   // the stale timer must register first
   store.state.slotData = .object(["x": .int(1)])
   service.sessionChanged()
   await eventually { sleeper.pending == 2 }
