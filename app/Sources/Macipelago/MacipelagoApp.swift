@@ -1,6 +1,131 @@
+import AppKit
+import Foundation
+import MacipelagoCore
+import SwiftUI
+
 @main
-struct MacipelagoApp {
+enum Main {
+  @MainActor
   static func main() {
-    print("Macipelago")
+    let args = Array(CommandLine.arguments.dropFirst())
+    if args.first == "--probe" {
+      Task { await runProbe(Array(args.dropFirst())) }
+      dispatchMain()
+    }
+    MacipelagoApp.main()
   }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
+
+struct MacipelagoApp: App {
+  @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+  private let store = SessionStore()
+  private let client: APClient
+
+  init() {
+    // Without an app bundle (`swift run`) the process is not a regular app and shows no window.
+    NSApplication.shared.setActivationPolicy(.regular)
+    NSApplication.shared.activate(ignoringOtherApps: true)
+    client = APClient(store: store)
+    if CommandLine.arguments.contains("--demo") { store.state = SampleData.emerald }
+  }
+
+  /// `--appearance light|dark` forces a scheme (for screenshots); anything else follows the system.
+  private var forcedScheme: ColorScheme? {
+    let args = CommandLine.arguments
+    guard let i = args.firstIndex(of: "--appearance"), i + 1 < args.count else { return nil }
+    switch args[i + 1] {
+    case "light": return .light
+    case "dark": return .dark
+    default: return nil
+    }
+  }
+
+  var body: some Scene {
+    WindowGroup {
+      RootView(store: store, client: client)
+        .preferredColorScheme(forcedScheme)
+    }
+    .windowStyle(.hiddenTitleBar)
+  }
+}
+
+struct RootView: View {
+  let store: SessionStore
+  let client: APClient
+  @Environment(\.colorScheme) private var scheme
+
+  private func c(_ t: Token) -> Color { Theme.color(t, scheme) }
+
+  var body: some View {
+    let state = store.state  // read once; children get plain values
+    let regions = state.regions  // computed once; children get plain values
+    let done = state.doneCount
+    let total = state.totalCount
+    let showRoom = state.status == .connected || state.status == .reconnecting
+    VStack(spacing: 0) {
+      Text(showRoom && !state.room.isEmpty ? state.room : "Macipelago")
+        .font(.system(size: 12)).foregroundStyle(c(.muted))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, 78)  // clears the window buttons
+        .frame(height: 38)
+        .background(c(.titleBar))
+      c(.separator).frame(height: 1)
+      switch state.status {
+      case .connected, .reconnecting:
+        HStack(spacing: 0) {
+          SidebarView(game: state.game, slotName: state.slotName, status: state.status, done: done, total: total, disconnect: { client.disconnect() })
+          c(.separator).frame(width: 1)
+          TrackerView(regions: regions, done: done, total: total)
+          c(.separator).frame(width: 1)
+          ActivityView(activity: state.activity)
+        }
+      default:
+        ConnectView(status: state.status, client: client)
+      }
+    }
+    .background(c(.window))
+    .tint(c(.accent))
+    .frame(minWidth: 860, minHeight: 560)
+    .ignoresSafeArea()
+  }
+}
+
+/// Connects to a room, prints one summary line, and exits. Used to check the client against a real server.
+@MainActor
+func runProbe(_ args: [String]) async -> Never {
+  guard args.count >= 2 else {
+    writeError("usage: Macipelago --probe <address> <slot> [password]")
+    exit(64)
+  }
+  let address = args[0]
+  let store = SessionStore()
+  let client = APClient(store: store)
+  Task { await client.connect(address: address, slotName: args[1], password: args.count > 2 ? args[2] : nil) }
+
+  let deadline = ContinuousClock.now + .seconds(15)
+  while ContinuousClock.now < deadline {
+    switch store.state.status {
+    case .connected:
+      try? await Task.sleep(for: .milliseconds(500))   // lets the server's initial ReceivedItems packet land
+      let s = store.state
+      print("\(s.game) · \(s.slotName): \(s.doneCount) of \(s.totalCount) checks, \(s.items.count) items")
+      client.disconnect()
+      exit(0)
+    case .refused(let message):
+      writeError(message)
+      exit(1)
+    default:
+      try? await Task.sleep(for: .milliseconds(100))
+    }
+  }
+  writeError("Timed out connecting to \(address)")
+  exit(2)
+}
+
+private func writeError(_ text: String) {
+  FileHandle.standardError.write(Data((text + "\n").utf8))
 }
