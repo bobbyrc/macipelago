@@ -22,12 +22,18 @@ public enum SampleData {
     var locations: [String: Int] = [:]
     var checked: [Int] = []
     var missing: [Int] = []
+    var available: Set<Int> = []
+    // how many of each region's not-done checks are reachable in the demo
+    let reachable = ["Route 102": 3, "Petalburg City": 3, "Rustboro City": 3, "Petalburg Woods": 3, "Route 104": 2]
     var nextID = 1
     for region in regions {
       for i in 1...region.total {
         let label = i == 1 ? region.first : "Item \(i)"
         locations["\(region.name) - \(label)"] = nextID
-        if i <= region.done { checked.append(nextID) } else { missing.append(nextID) }
+        if i <= region.done { checked.append(nextID) } else {
+          missing.append(nextID)
+          if i - region.done <= reachable[region.name, default: 0] { available.insert(nextID) }
+        }
         nextID += 1
       }
     }
@@ -74,6 +80,7 @@ public enum SampleData {
       apply(.printJSON(type: "ItemSend", data: [], receiving: receiving, item: item),
             to: &state, now: now.addingTimeInterval(TimeInterval(-300 + offset * 60)))
     }
+    state.availability = .ready(available)
     return state
   }()
 }

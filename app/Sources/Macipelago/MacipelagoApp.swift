@@ -79,7 +79,7 @@ struct RootView: View {
         HStack(spacing: 0) {
           SidebarView(game: state.game, slotName: state.slotName, status: state.status, done: done, total: total, disconnect: { client.disconnect() })
           c(.separator).frame(width: 1)
-          TrackerView(regions: regions, done: done, total: total)
+          TrackerView(regions: regions, done: done, total: total, availability: state.availability)
           c(.separator).frame(width: 1)
           ActivityView(activity: state.activity)
         }

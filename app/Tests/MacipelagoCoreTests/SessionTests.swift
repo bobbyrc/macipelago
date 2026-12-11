@@ -163,3 +163,5 @@ private let found = NetworkItem(item: 5, location: 10, player: 2, flags: 0)
   #expect(sample.items.count == 6)
   #expect(sample.activity.count == 5)
 }
+
+@Test func sampleDataHasFourteenAvailable() { #expect(SampleData.emerald.available.count == 14) }
