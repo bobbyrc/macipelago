@@ -14,6 +14,7 @@ git -C "$AP" checkout --quiet e460ba5
 if [ ! -f "$AP/worlds/tracker/TrackerCore.py" ]; then
   tmp="$(mktemp -d)"
   git clone --depth 1 --branch Tracker_v0.3.9 https://github.com/FarisTheAncient/Archipelago.git "$tmp/ut"
+  rm -rf "$AP/worlds/tracker"
   cp -R "$tmp/ut/worlds/tracker" "$AP/worlds/tracker"
   rm -rf "$tmp"
 fi
