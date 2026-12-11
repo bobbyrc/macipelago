@@ -6,13 +6,13 @@ public struct ReceivedItem: Identifiable, Equatable, Sendable {
   public var id: Int  // position in the received list
   public var name: String
   public var from: String
-  public var flags: Int
+  public var network: NetworkItem
 
-  public init(id: Int, name: String, from: String, flags: Int) {
+  public init(id: Int, name: String, from: String, network: NetworkItem) {
     self.id = id
     self.name = name
     self.from = from
-    self.flags = flags
+    self.network = network
   }
 }
 
@@ -44,6 +44,8 @@ public struct SessionState: Equatable, Sendable {
   public var allLocations: Set<Int> = []; public var checked: Set<Int> = []
   public var items: [ReceivedItem] = []
   public var activity: [Activity] = []               // newest first, capped at 200
+  public var slotData: JSONValue = .null             // from Connected; the helper needs it to build its world
+  public var availability: Availability = .off("")
   public var needsSync = false                       // set when a ReceivedItems index leaves a gap
   fileprivate var itemsLoaded = false                // true once a ReceivedItems list has arrived; later console items count as activity
   fileprivate var nextActivityID = 0                 // keeps activity ids unique after the cap trims entries
@@ -56,6 +58,11 @@ public struct SessionState: Equatable, Sendable {
       (id, idToName[id] ?? "Location \(id)")
     })
     return buildRegions(names: names, checked: checked)
+  }
+
+  public var available: Set<Int> {
+    guard case .ready(let ids) = availability else { return [] }
+    return ids.intersection(allLocations).subtracting(checked)
   }
 
   public var doneCount: Int { allLocations.intersection(checked).count }
@@ -73,12 +80,13 @@ public func apply(_ packet: ServerPacket, to state: inout SessionState, now: Dat
   case .dataPackage(let games):
     state.data.merge(games) { _, new in new }
 
-  case .connected(let team, let slot, let players, let missing, let checked, let slotGames):
+  case .connected(let team, let slot, let players, let missing, let checked, let slotGames, let slotData):
     state.team = team
     state.slot = slot
     state.players = Dictionary(players.filter { $0.team == team }.map { ($0.slot, $0.alias) },
                                uniquingKeysWith: { first, _ in first })
     state.slotGames = slotGames
+    state.slotData = slotData
     state.game = slotGames[slot] ?? ""
     state.slotName = state.players[slot] ?? ""
     state.checked = Set(checked)
@@ -100,7 +108,7 @@ public func apply(_ packet: ServerPacket, to state: inout SessionState, now: Dat
         id: state.items.count,
         name: itemName(item.item, game: state.game, data: state.data),
         from: state.players[item.player] ?? "Server",
-        flags: item.flags))
+        network: item))
     }
     // Items with location < 0 come from the server console (/send, !getitem) and have no ItemSend line.
     if state.itemsLoaded {

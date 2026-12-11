@@ -52,9 +52,37 @@ public struct GameData: Codable, Equatable, Sendable {
   }
 }
 
+public enum JSONValue: Codable, Equatable, Sendable {
+  case null, bool(Bool), int(Int), double(Double), string(String), array([JSONValue]), object([String: JSONValue])
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.singleValueContainer()
+    if c.decodeNil() { self = .null }
+    else if let v = try? c.decode(Bool.self) { self = .bool(v) }
+    else if let v = try? c.decode(Int.self) { self = .int(v) }
+    else if let v = try? c.decode(Double.self) { self = .double(v) }
+    else if let v = try? c.decode(String.self) { self = .string(v) }
+    else if let v = try? c.decode([JSONValue].self) { self = .array(v) }
+    else { self = .object(try c.decode([String: JSONValue].self)) }
+  }
+
+  public func encode(to encoder: Encoder) throws {
+    var c = encoder.singleValueContainer()
+    switch self {
+    case .null: try c.encodeNil()
+    case .bool(let v): try c.encode(v)
+    case .int(let v): try c.encode(v)
+    case .double(let v): try c.encode(v)
+    case .string(let v): try c.encode(v)
+    case .array(let v): try c.encode(v)
+    case .object(let v): try c.encode(v)
+    }
+  }
+}
+
 public enum ServerPacket: Equatable, Sendable {
   case roomInfo(seedName: String, passwordRequired: Bool, games: [String])
-  case connected(team: Int, slot: Int, players: [NetworkPlayer], missing: [Int], checked: [Int], slotGames: [Int: String])  // slot_info[n].game
+  case connected(team: Int, slot: Int, players: [NetworkPlayer], missing: [Int], checked: [Int], slotGames: [Int: String], slotData: JSONValue = .null)  // slot_info[n].game
   case connectionRefused(errors: [String])
   case receivedItems(index: Int, items: [NetworkItem])
   case roomUpdate(checked: [Int]?)
@@ -84,7 +112,7 @@ private struct Frame: Decodable {
       let slotGames = Dictionary(m.slot_info.compactMap { k, v in Int(k).map { ($0, v.game) } },
                                  uniquingKeysWith: { first, _ in first })
       packet = .connected(team: m.team, slot: m.slot, players: m.players, missing: m.missing_locations,
-                          checked: m.checked_locations, slotGames: slotGames)
+                          checked: m.checked_locations, slotGames: slotGames, slotData: m.slot_data ?? .null)
     case "ConnectionRefused":
       packet = .connectionRefused(errors: try ConnectionRefused(from: decoder).errors ?? [])
     case "ReceivedItems":
@@ -107,6 +135,7 @@ private struct Frame: Decodable {
     let team: Int; let slot: Int; let players: [NetworkPlayer]
     let missing_locations: [Int]; let checked_locations: [Int]
     let slot_info: [String: SlotInfo]
+    let slot_data: JSONValue?
     struct SlotInfo: Decodable { let game: String }
   }
   private struct ConnectionRefused: Decodable { let errors: [String]? }
