@@ -4,8 +4,7 @@ set -euo pipefail
 
 DEV="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/.dev"
 AP="$DEV/Archipelago"
-AP_COMMIT=e460ba5
-UT_COMMIT=1585dd769ed9d08341cadcdab34903004347cfe9
+source "$(dirname "${BASH_SOURCE[0]}")/pins.env"
 mkdir -p "$DEV"
 
 if [ ! -d "$AP/.git" ]; then
@@ -15,8 +14,8 @@ git -C "$AP" checkout --quiet "$AP_COMMIT"
 
 if [ "$(cat "$AP/worlds/tracker/.ut-commit" 2>/dev/null)" != "$UT_COMMIT" ]; then
   tmp="$(mktemp -d)"
-  git clone --depth 1 --branch Tracker_v0.3.9 https://github.com/FarisTheAncient/Archipelago.git "$tmp/ut"
-  [ "$(git -C "$tmp/ut" rev-parse HEAD)" = "$UT_COMMIT" ] || { echo "Universal Tracker tag Tracker_v0.3.9 is not $UT_COMMIT" >&2; exit 1; }
+  git clone --depth 1 --branch "$UT_TAG" https://github.com/FarisTheAncient/Archipelago.git "$tmp/ut"
+  [ "$(git -C "$tmp/ut" rev-parse HEAD)" = "$UT_COMMIT" ] || { echo "Universal Tracker tag $UT_TAG is not $UT_COMMIT" >&2; exit 1; }
   rm -rf "$AP/worlds/tracker"
   cp -R "$tmp/ut/worlds/tracker" "$AP/worlds/tracker"
   echo "$UT_COMMIT" > "$AP/worlds/tracker/.ut-commit"
@@ -25,7 +24,7 @@ fi
 
 mkdir -p "$AP/Players"
 
-[ -x "$DEV/venv/bin/python" ] || uv venv --python 3.13 "$DEV/venv"
+[ -x "$DEV/venv/bin/python" ] || uv venv --python "$PYTHON_VERSION" "$DEV/venv"
 
 grep -viE '^(kivy|kivymd|pyshortcuts|pymem)([^A-Za-z0-9_.-]|$)' "$AP/requirements.txt" > "$DEV/requirements.txt"
 pins="archipelago=$AP_COMMIT ut=$UT_COMMIT requirements=$(shasum -a 256 "$DEV/requirements.txt" | cut -d' ' -f1)"
