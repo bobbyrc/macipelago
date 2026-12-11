@@ -35,13 +35,16 @@ public func normalizeAddress(_ input: String) -> [URL] {
   private let sleep: @Sendable (Duration) async -> Void
   private var current: Transport?
   private var sleeping: Task<Void, Never>?
+  private let availability: AvailabilityService?
   private var generation = 0   // bumped by connect/disconnect; a loop whose number is stale must exit silently
 
   public init(
     store: SessionStore,
     connectTransport: @escaping @Sendable (URL) async throws -> Transport = URLSessionTransport.connect,
-    sleep: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+    sleep: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) },
+    availability: AvailabilityService? = nil
   ) {
+    self.availability = availability
     self.store = store
     self.connectTransport = connectTransport
     self.sleep = sleep
@@ -104,6 +107,7 @@ public func normalizeAddress(_ input: String) -> [URL] {
     generation += 1
     current?.close(); current = nil
     sleeping?.cancel(); sleeping = nil
+    availability?.stop()
     store.state.status = .idle
   }
 
@@ -122,11 +126,12 @@ public func normalizeAddress(_ input: String) -> [URL] {
           case .roomInfo(_, _, let games): try await send(.getDataPackage(games: games), on: transport)
           case .dataPackage: try await send(.connect(name: slotName, password: password, uuid: Self.clientUUID), on: transport)
           case .connected: onConnected()
-          case .connectionRefused: return .refused
+          case .connectionRefused: availability?.stop(); return .refused
           default: break
           }
         }
         guard mine == generation else { return .stopped }
+        availability?.sessionChanged()
         if store.state.needsSync {
           store.state.needsSync = false
           try await send(.sync, on: transport)

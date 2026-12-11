@@ -237,3 +237,20 @@ private final class Harness: @unchecked Sendable {
   client.disconnect()
   await t2.value
 }
+
+@Test @MainActor func serviceSeesConnectedSession() async {
+  let fake = FakeTransport(handshake, closes: false)
+  let h = Harness([fake])
+  let store = SessionStore()
+  let channel = FakeChannel()
+  let launcher = Launcher([channel])
+  let service = AvailabilityService(store: store, launch: launcher.launch)
+  let client = APClient(store: store, connectTransport: { try h.open($0) }, availability: service)
+  let task = Task { await client.connect(address: "ws://x:1", slotName: "Bridge", password: nil) }
+  await waitUntil { channel.commands == ["start", "items"] }
+  client.disconnect()
+  await task.value
+  #expect(launcher.launches == 1)
+  #expect(channel.sent[0].contains("\"game\":\"Pokemon Emerald\""))
+  #expect(channel.isStopped)
+}

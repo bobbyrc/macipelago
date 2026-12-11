@@ -29,7 +29,7 @@ struct MacipelagoApp: App {
     // Without an app bundle (`swift run`) the process is not a regular app and shows no window.
     NSApplication.shared.setActivationPolicy(.regular)
     NSApplication.shared.activate(ignoringOtherApps: true)
-    client = APClient(store: store)
+    client = APClient(store: store, availability: makeAvailabilityService(store))
     if CommandLine.arguments.contains("--demo") { store.state = SampleData.emerald }
   }
 
@@ -103,7 +103,7 @@ func runProbe(_ args: [String]) async -> Never {
   }
   let address = args[0]
   let store = SessionStore()
-  let client = APClient(store: store)
+  let client = APClient(store: store, availability: makeAvailabilityService(store))
   Task { await client.connect(address: address, slotName: args[1], password: args.count > 2 ? args[2] : nil) }
 
   let deadline = ContinuousClock.now + .seconds(15)
@@ -111,8 +111,24 @@ func runProbe(_ args: [String]) async -> Never {
     switch store.state.status {
     case .connected:
       try? await Task.sleep(for: .milliseconds(500))   // lets the server's initial ReceivedItems packet land
+      let settled = ContinuousClock.now + .seconds(60)
+      while ContinuousClock.now < settled {
+        switch store.state.availability {
+        case .ready: break
+        case .off(let note) where !note.isEmpty: break
+        default:
+          try? await Task.sleep(for: .milliseconds(100))
+          continue
+        }
+        break
+      }
       let s = store.state
-      print("\(s.game) · \(s.slotName): \(s.doneCount) of \(s.totalCount) checks, \(s.items.count) items")
+      let head = "\(s.game) · \(s.slotName): \(s.doneCount) of \(s.totalCount) checks, \(s.items.count) items"
+      switch s.availability {
+      case .ready(let ids): print("\(head), \(ids.count) available")
+      case .off(let note): print("\(head), availability off: \(note)")
+      case .working: print("\(head), availability off: \(AvailabilityNote.working)")
+      }
       client.disconnect()
       exit(0)
     case .refused(let message):
@@ -124,6 +140,11 @@ func runProbe(_ args: [String]) async -> Never {
   }
   writeError("Timed out connecting to \(address)")
   exit(2)
+}
+
+@MainActor
+private func makeAvailabilityService(_ store: SessionStore) -> AvailabilityService {
+  AvailabilityService(store: store, launch: { try HelperConfig.development().map(HelperProcess.launch) })
 }
 
 private func writeError(_ text: String) {
