@@ -52,7 +52,10 @@ class EmeraldComparison(unittest.TestCase):
         default_sd = generate({}, 1).worlds[1].fill_slot_data()
         scalar_keys = [k for k, v in default_sd.items() if k not in EXTRA and not isinstance(v, (list, set, dict))]
         t0, compared = time.perf_counter(), []
-        for seed in range(100, 104):
+        randomised = []
+        for seed in range(100, 121):
+            if seed > 100 and len(randomised) == 3:
+                break
             opts = {} if seed == 100 else {**{k: "random" for k in scalar_keys}, "hm_requirements": "random"}
             try:
                 truth = generate(opts, seed)
@@ -60,6 +63,8 @@ class EmeraldComparison(unittest.TestCase):
                 print(f"\nseed {seed}: truth generation failed ({type(exc).__name__}), skipped", file=sys.stderr)
                 continue
             compared.append(seed)
+            if seed > 100:
+                randomised.append(seed)
             locs = [l for l in truth.get_locations(1) if l.address is not None]
             ids = [l.address for l in locs]
             s = Session(GAME, 1, "P", 0, slot_data_of(truth), ids)
@@ -75,7 +80,7 @@ class EmeraldComparison(unittest.TestCase):
                 want = {by_name[n] for n in reachable(truth, names)}
                 self.assertEqual(got, want, f"seed {seed}, {len(names)} items, diff sample {sorted(got ^ want)[:10]}")
         self.assertIn(100, compared)
-        self.assertGreaterEqual(len(compared), 3, f"too many seeds failed to generate; compared {compared}")
+        self.assertEqual(len(randomised), 3, f"compared {compared}")
         print(f"\ncompared seeds {compared}; comparison runtime: {time.perf_counter() - t0:.1f}s", file=sys.stderr)
 
 
@@ -90,9 +95,15 @@ class HelperProcess(unittest.TestCase):
     def run_helper(self, lines):
         env = {**os.environ, "SKIP_REQUIREMENTS_UPDATE": "1", "PYTHONPATH": AP_DIR}
         t = time.perf_counter()
-        p = subprocess.run([sys.executable, HELPER], input="".join(lines), capture_output=True, text=True,
-                           cwd=AP_DIR, env=env, timeout=120)
+        proc = subprocess.Popen([sys.executable, HELPER], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, cwd=AP_DIR, env=env)
+        proc.stdin.write("".join(lines))
+        proc.stdin.close()
+        first = proc.stdout.readline()
+        self.first_reply = time.perf_counter() - t
+        stdout, stderr = proc.communicate(timeout=120)
         self.elapsed = time.perf_counter() - t
+        p = subprocess.CompletedProcess(proc.args, proc.returncode, first + stdout, stderr)
         return p, [json.loads(l) for l in p.stdout.splitlines()]
 
     def start(self, game, slot_name="P"):
@@ -111,7 +122,12 @@ class HelperProcess(unittest.TestCase):
         first, second = set(out[0]["locations"]), set(out[1]["locations"])
         self.assertTrue(first <= second <= set(self.locs))
         self.assertGreater(len(first), 0)
-        print(f"\nhelper process total time (start+2 items): {self.elapsed:.1f}s", file=sys.stderr)
+        print(f"\nhelper process total time (start+2 items): {self.elapsed:.1f}s, first reply {self.first_reply:.1f}s", file=sys.stderr)
+
+    def test_items_without_items_field_is_ignored(self):
+        p, out = self.run_helper([self.start(GAME), '{"cmd":"items"}\n', self.items([])])
+        self.assertEqual(p.returncode, 0, p.stderr[-2000:])
+        self.assertEqual([o["event"] for o in out], ["available"])
 
     def assert_unavailable(self, game, reason):
         p, out = self.run_helper([self.start(game)])

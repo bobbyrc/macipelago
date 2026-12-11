@@ -92,6 +92,9 @@ def serve(stdin: TextIO, out: TextIO) -> None:
         elif cmd == "items":
             if session is None:
                 continue
+            if "items" not in msg:
+                print("items missing field 'items'", file=sys.stderr)
+                continue
             try:
                 reply({"event": "available", "locations": session.available(msg["items"])})
             except Unavailable as e:
