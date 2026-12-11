@@ -102,14 +102,43 @@ private func makeBase() -> SessionState {
   #expect(state.activity[0].otherPlayer == "Bridge")
 }
 
-@Test func hostGivenItemShowsAsReceivedFromServer() {
+private let console = NetworkItem(item: 5, location: -1, player: 0, flags: 0)
+private let found = NetworkItem(item: 5, location: 10, player: 2, flags: 0)
+@Test func firstItemListIsNotActivity() {
   var state = makeBase()
-  apply(.printJSON(type: "ItemCheat", data: [], receiving: 1,
-                   item: NetworkItem(item: 5, location: -1, player: 0, flags: 0)), to: &state, now: now)
-  #expect(state.activity.count == 1)
-  #expect(state.activity[0].kind == .received)
-  #expect(state.activity[0].otherPlayer == "Server")
-  #expect(state.activity[0].item == "Rare Candy")
+  apply(.receivedItems(index: 0, items: [found, console]), to: &state, now: now)
+  #expect(state.activity.isEmpty)
+}
+@Test func consoleItemAfterLoadIsReceivedFromServer() {
+  var state = makeBase()
+  apply(.receivedItems(index: 0, items: [found]), to: &state, now: now)
+  apply(.receivedItems(index: 1, items: [console]), to: &state, now: now)
+  #expect(state.activity.map(\.kind) == [.received])
+  #expect((state.activity[0].item, state.activity[0].otherPlayer) == ("Rare Candy", "Server"))
+}
+@Test func reconnectResendAddsOnlyNewConsoleItems() {
+  var state = makeBase()
+  apply(.receivedItems(index: 0, items: [found]), to: &state, now: now)
+  apply(.receivedItems(index: 1, items: [console]), to: &state, now: now)
+  apply(.receivedItems(index: 0, items: [found, console, console]), to: &state, now: now)
+  #expect(state.activity.count == 2)
+  #expect(state.items.count == 3)
+}
+@Test func foundItemsComeOnlyFromItemSend() {
+  var state = makeBase()
+  apply(.receivedItems(index: 0, items: []), to: &state, now: now)
+  apply(.receivedItems(index: 0, items: [found]), to: &state, now: now)
+  #expect(state.activity.isEmpty)
+}
+@Test func itemCheatPrintJSONIsIgnored() {
+  var state = makeBase()
+  apply(.printJSON(type: "ItemCheat", data: [], receiving: 1, item: console), to: &state, now: now)
+  #expect(state.activity.isEmpty)
+}
+@Test func roomInfoDoesNotRenameTheRoom() {
+  var state = SessionState(); state.room = "localhost:38281"
+  apply(.roomInfo(seedName: "12345", passwordRequired: false, games: []), to: &state, now: now)
+  #expect(state.room == "localhost:38281")
 }
 
 @Test func activityIsCappedAtTwoHundredWithUniqueIDs() {
@@ -150,7 +179,7 @@ private func makeBase() -> SessionState {
   #expect(sample.status == .connected)
   #expect(sample.game == "Pokemon Emerald")
   #expect(sample.slotName == "Bridge")
-  #expect(sample.room == "Mara's Multiworld")
+  #expect(sample.room == "archipelago.gg:38281")
   #expect(sample.items.count == 6)
   #expect(sample.activity.count == 5)
 }

@@ -35,7 +35,7 @@ public struct Activity: Identifiable, Equatable, Sendable {
 
 public struct SessionState: Equatable, Sendable {
   public var status: ConnectionStatus = .idle
-  public var room = ""            // seed name until the server gives something better
+  public var room = ""            // the address the user connected to
   public var game = ""; public var slotName = ""
   public var slot = 0; public var team = 0
   public var players: [Int: String] = [:]            // slot -> alias
@@ -45,6 +45,7 @@ public struct SessionState: Equatable, Sendable {
   public var items: [ReceivedItem] = []
   public var activity: [Activity] = []               // newest first, capped at 200
   public var needsSync = false                       // set when a ReceivedItems index leaves a gap
+  fileprivate var itemsLoaded = false                // true once a ReceivedItems list has arrived; later console items count as activity
   fileprivate var nextActivityID = 0                 // keeps activity ids unique after the cap trims entries
 
   public var regions: [Region] {
@@ -66,8 +67,8 @@ public struct SessionState: Equatable, Sendable {
 
 public func apply(_ packet: ServerPacket, to state: inout SessionState, now: Date) {
   switch packet {
-  case .roomInfo(let seedName, _, _):
-    state.room = seedName
+  case .roomInfo:
+    break
 
   case .dataPackage(let games):
     state.data.merge(games) { _, new in new }
@@ -88,6 +89,7 @@ public func apply(_ packet: ServerPacket, to state: inout SessionState, now: Dat
     state.checked.formUnion(checked ?? [])
 
   case .receivedItems(let index, let incoming):
+    let old = state.items.count
     if index == 0 { state.items = [] }
     guard index == state.items.count else {
       state.needsSync = true
@@ -100,10 +102,17 @@ public func apply(_ packet: ServerPacket, to state: inout SessionState, now: Dat
         from: state.players[item.player] ?? "Server",
         flags: item.flags))
     }
+    // Items with location < 0 come from the server console (/send, !getitem) and have no ItemSend line.
+    if state.itemsLoaded {
+      for (offset, item) in incoming.enumerated() where item.location < 0 && index + offset >= old {
+        let stored = state.items[index + offset]
+        record(.received, item: stored.name, otherPlayer: stored.from, at: now, in: &state)
+      }
+    }
+    state.itemsLoaded = true
 
   case .printJSON(let type, _, let receiving, let item):
-    // ItemCheat: an item the room's host gave by console command; its sender is slot 0, shown as "Server".
-    guard type == "ItemSend" || type == "ItemCheat", let receiving, let item else { return }
+    guard type == "ItemSend", let receiving, let item else { return }
     let name = itemName(item.item, game: state.slotGames[receiving], data: state.data)
     if receiving == state.slot {
       record(.received, item: name, otherPlayer: state.players[item.player] ?? "Server", at: now, in: &state)

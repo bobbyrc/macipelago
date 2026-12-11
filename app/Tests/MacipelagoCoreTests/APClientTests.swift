@@ -108,10 +108,11 @@ private final class Harness: @unchecked Sendable {
   let h = Harness([fake])
   let store = SessionStore()
   let client = h.client(store)
-  let task = Task { await client.connect(address: "ws://x:1", slotName: "Bridge", password: nil) }
+  let task = Task { await client.connect(address: " localhost:38281 ", slotName: "Bridge", password: nil) }
   await waitUntil { store.state.status == .connected }
   client.disconnect()
   await task.value
+  #expect(store.state.room == "localhost:38281")
   #expect(fake.sentCommands == ["GetDataPackage", "Connect"])
   #expect(store.state.totalCount == 3)
   #expect(store.state.status == .idle)

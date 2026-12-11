@@ -37,7 +37,8 @@ must look complete.
 ## Global Constraints
 
 - macOS 14 or later; `swift-tools-version: 6.0`; builds and tests with `swift build` /
-  `swift test` from `app/` using Command Line Tools only (verified on this machine: Swift 6.4.2).
+  `swift test` from `app/`; needs Xcode installed; build with
+  `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
 - No third-party packages.
 - App name in all UI copy: `Macipelago`.
 - Connect to the room with `tags: ["Tracker"]`, `game: ""`, `items_handling: 7`,
@@ -277,8 +278,8 @@ Rules the reducer implements:
   `checked`, `allLocations = missing ∪ checked`, status `.connected`.
 - `roomUpdate(checked:)`: union into `checked`.
 - `receivedItems(index: 0, …)` replaces `items`; `index == items.count` appends; any other index
-  sets `needsSync = true` and changes nothing else. Item names resolve through the **sending
-  player's game** (`slotGames[item.player]`), falling back to `"Item \(id)"`.
+  sets `needsSync = true` and changes nothing else. Item names resolve through the **receiving
+  player's game** (`state.game`, since item IDs belong to the receiver's game), falling back to `"Item \(id)"`.
 - `printJSON(type: "ItemSend")` with `receiving == slot` adds `.received`; with
   `item.player == slot` and `receiving != slot` adds `.sent`. Other types are ignored here.
 - `connectionRefused`: status `.refused(refusalMessage(errors))`.

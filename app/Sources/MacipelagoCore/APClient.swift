@@ -54,6 +54,7 @@ public func normalizeAddress(_ input: String) -> [URL] {
     current?.close(); current = nil
     sleeping?.cancel(); sleeping = nil
     store.state = SessionState()   // a user-initiated connect starts clean; the reconnect loop below never resets
+    store.state.room = address.trimmingCharacters(in: .whitespacesAndNewlines)
     store.state.status = .connecting
     let urls = normalizeAddress(address)
     var workingURL: URL?

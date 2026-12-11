@@ -36,6 +36,7 @@ public enum SampleData {
     let otherItems = ["Hookshot": 5, "Bomb Bag": 6, "Ice Beam": 7]
     let now = Date()
     var state = SessionState()
+    state.room = "archipelago.gg:38281"
 
     apply(.roomInfo(seedName: "Mara's Multiworld", passwordRequired: false, games: ["Pokemon Emerald", "Other"]),
           to: &state, now: now)
