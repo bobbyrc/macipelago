@@ -92,12 +92,12 @@ class HelperProcess(unittest.TestCase):
         cls.sd = slot_data_of(truth)
         cls.locs = [l.address for l in truth.get_locations(1) if l.address is not None]
 
-    def run_helper(self, lines):
-        env = {**os.environ, "SKIP_REQUIREMENTS_UPDATE": "1", "PYTHONPATH": AP_DIR}
+    def run_helper(self, lines, env=None, cwd=None):
+        env = {**os.environ, "SKIP_REQUIREMENTS_UPDATE": "1", "PYTHONPATH": AP_DIR, **(env or {})}
         t = time.perf_counter()
         err = tempfile.TemporaryFile(mode="w+")  # a file, not a pipe: noisy stderr must never block the helper
         proc = subprocess.Popen([sys.executable, HELPER], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=err, text=True, cwd=AP_DIR, env=env)
+                                stderr=err, text=True, cwd=cwd or AP_DIR, env=env)
         proc.stdin.write("".join(lines))
         proc.stdin.close()
         first = proc.stdout.readline()
@@ -127,6 +127,20 @@ class HelperProcess(unittest.TestCase):
         self.assertTrue(first <= second <= set(self.locs))
         self.assertGreater(len(first), 0)
         print(f"\nhelper process total time (start+2 items): {self.elapsed:.1f}s, first reply {self.first_reply:.1f}s", file=sys.stderr)
+
+    def test_user_dir_receives_archipelago_writes(self):
+        user_dir, started = tempfile.mkdtemp(), time.time()
+        p, out = self.run_helper([self.start(GAME), self.items([])],
+                                 env={"PALLAGO_AP_USER_DIR": user_dir}, cwd=user_dir)
+        self.assertEqual(p.returncode, 0, p.stderr[-2000:])
+        self.assertEqual([o["event"] for o in out], ["available"])
+        self.assertTrue(os.path.exists(os.path.join(user_dir, "host.yaml")))
+        self.assertTrue(os.path.isdir(os.path.join(user_dir, "Players")))
+        touched = []
+        for root, dirs, files in os.walk(AP_DIR):
+            dirs[:] = [d for d in dirs if d != "__pycache__"]
+            touched += [os.path.join(root, f) for f in files if os.path.getmtime(os.path.join(root, f)) >= started]
+        self.assertEqual(touched, [])
 
     def test_items_without_items_field_is_ignored(self):
         p, out = self.run_helper([self.start(GAME), '{"cmd":"items"}\n', self.items([])])
