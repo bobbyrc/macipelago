@@ -1,4 +1,4 @@
-import MacipelagoCore
+import PallagoCore
 import SwiftUI
 
 struct ActivityView: View {

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import MacipelagoCore
+@testable import PallagoCore
 
 final class FakeChannel: HelperChannel, @unchecked Sendable {
   private let lock = NSLock()

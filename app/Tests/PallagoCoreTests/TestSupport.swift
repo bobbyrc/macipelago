@@ -1,5 +1,5 @@
 import Foundation
-@testable import MacipelagoCore
+@testable import PallagoCore
 
 let now = Date(timeIntervalSince1970: 0)
 

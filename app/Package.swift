@@ -2,17 +2,17 @@
 import PackageDescription
 
 let package = Package(
-  name: "Macipelago",
+  name: "Pallago",
   platforms: [.macOS(.v14)],
   targets: [
-    .target(name: "MacipelagoCore"),
+    .target(name: "PallagoCore"),
     .executableTarget(
-      name: "Macipelago",
-      dependencies: ["MacipelagoCore"]
+      name: "Pallago",
+      dependencies: ["PallagoCore"]
     ),
     .testTarget(
-      name: "MacipelagoCoreTests",
-      dependencies: ["MacipelagoCore"]
+      name: "PallagoCoreTests",
+      dependencies: ["PallagoCore"]
     ),
   ]
 )

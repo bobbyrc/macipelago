@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-@testable import MacipelagoCore
+@testable import PallagoCore
 
 @Test func decodesConnected() throws {
   let json = #"[{"cmd":"Connected","team":0,"slot":1,"players":[{"team":0,"slot":1,"alias":"Bridge","name":"Bridge"}],"missing_locations":[11,12],"checked_locations":[10],"slot_data":{"x":1},"slot_info":{"1":{"name":"Bridge","game":"Pokemon Emerald","type":1,"group_members":[]}},"hint_points":0}]"#

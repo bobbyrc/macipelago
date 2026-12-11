@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import MacipelagoCore
+@testable import PallagoCore
 
 private let roomInfo = #"[{"cmd":"RoomInfo","seed_name":"S","password":false,"games":["Pokemon Emerald"]}]"#
 private let dataPackage = #"[{"cmd":"DataPackage","data":{"games":{"Pokemon Emerald":{"item_name_to_id":{"Rare Candy":5},"location_name_to_id":{"A":10,"B":11,"C":12}}}}}]"#

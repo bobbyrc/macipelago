@@ -1,4 +1,4 @@
-# Macipelago: a one-download Archipelago client for macOS
+# Pallago: a one-download Archipelago client for macOS
 
 Status: draft, 2026-12-09. The RetroArch bridge (milestone 0) is built and proven with Pokémon Emerald.
 
@@ -39,7 +39,7 @@ into memory. How it reaches the emulator depends on the game. In the official re
 ## Architecture
 
 ```
-┌──────────────── Macipelago.app ────────────────┐
+┌──────────────── Pallago.app ────────────────┐
 │  SwiftUI front end                               │
 │   • Archipelago protocol client (Swift)  ──────────── WebSocket ──► Archipelago server
 │   • tracker, chat, hints, patch & launch flow    │         ▲

@@ -12,7 +12,7 @@ starts it, sends it the session facts it already holds (game, slot, `slot_data`,
 the full received-items list whenever that list grows, and reads back the full set of available
 location IDs, one JSON object per line over stdin/stdout. Per-game adapters turn the server's
 `slot_data` back into a settings file for UT; plan 2 ships the Pokémon Emerald adapter only.
-Everything Swift-side that is not pixels or process plumbing stays in `MacipelagoCore` as pure,
+Everything Swift-side that is not pixels or process plumbing stays in `PallagoCore` as pure,
 tested code.
 
 **Tech Stack:** Swift 6 (SwiftPM), SwiftUI, Swift Testing, `Foundation.Process`; Python 3.13,
@@ -37,7 +37,7 @@ The three open questions, each with the recommendation this plan builds on:
    with `worlds/tracker` copied in from `Tracker_v0.3.9`, an empty `Players/`, a `host.yaml`, and
    a `uv` Python 3.13 venv with Archipelago's requirements minus Kivy, KivyMD, pyshortcuts and
    Pymem, plus `setuptools<81` (design decision 5). The app finds that folder from its own source
-   location, so `swift run Macipelago` needs no configuration once the script has run. Why not
+   location, so `swift run Pallago` needs no configuration once the script has run. Why not
    bundle now: bundling means a relocatable universal2 CPython, an app bundle, and signing; plan 3
    (patching and launching) needs the same bundle and is the natural home for it; doing it here
    would roughly double this plan without changing a single line of the helper. The same script
@@ -86,7 +86,7 @@ Smaller calls made here **(my call)**, cheap to change:
   is shown only from a helper `available` reply for the current session.
 - Availability-off copy, exact (one line, muted, above the region list):
   - helper not found: "Can't show what's available: the availability helper isn't installed."
-  - helper reports `no_adapter` or `unknown_game`: "Macipelago can't tell what's available in this game yet."
+  - helper reports `no_adapter` or `unknown_game`: "Pallago can't tell what's available in this game yet."
   - helper reports `opted_out`: "This game's authors ask trackers not to show what's available."
   - helper reports `failed`, exits, or cannot start: "Couldn't work out what's available for this game."
   - while the first reply is pending: "Working out what's available…"
@@ -143,7 +143,7 @@ helper/
   test_availability.py     Emerald comparison test (the design's gate) + process tests
 app/
   Package.swift                            drop unsafeFlags
-  Sources/MacipelagoCore/
+  Sources/PallagoCore/
     Packets.swift          + JSONValue, slot_data on Connected
     Session.swift          + slotData, availability, available; room = address; console items
     Regions.swift          + available checks, Available filter, new sort
@@ -151,10 +151,10 @@ app/
     AvailabilityService.swift  NEW: HelperChannel, HelperProcess, HelperConfig, AvailabilityService
     APClient.swift         calls the service; sets room
     SampleData.swift       + availability for --demo
-  Sources/Macipelago/
-    MacipelagoApp.swift    creates the service; --probe prints availability
+  Sources/Pallago/
+    PallagoApp.swift    creates the service; --probe prints availability
     TrackerView.swift      filter set, pills, note line, empty state
-  Tests/MacipelagoCoreTests/
+  Tests/PallagoCoreTests/
     PacketsTests.swift  SessionTests.swift  RegionsTests.swift  APClientTests.swift
     HelperTests.swift  AvailabilityServiceTests.swift   (NEW)
 .gitignore                 + helper/.dev/
@@ -165,9 +165,9 @@ app/
 ### Task 1: Plan-1 leftovers: toolchain, title, console-given items
 
 **Files:**
-- Modify: `app/Package.swift`, `app/Sources/MacipelagoCore/Session.swift`,
-  `app/Sources/MacipelagoCore/APClient.swift`, `app/Sources/MacipelagoCore/SampleData.swift`,
-  `app/Tests/MacipelagoCoreTests/SessionTests.swift`, `app/Tests/MacipelagoCoreTests/APClientTests.swift`,
+- Modify: `app/Package.swift`, `app/Sources/PallagoCore/Session.swift`,
+  `app/Sources/PallagoCore/APClient.swift`, `app/Sources/PallagoCore/SampleData.swift`,
+  `app/Tests/PallagoCoreTests/SessionTests.swift`, `app/Tests/PallagoCoreTests/APClientTests.swift`,
   `docs/superpowers/plans/2026-12-10-tracker-window.md`
 
 **Interfaces:**
@@ -404,10 +404,10 @@ class HelperProcess(unittest.TestCase):   # runs availability_helper.py with sys
 ### Task 4: Swift wire types and availability state
 
 **Files:**
-- Create: `app/Sources/MacipelagoCore/Helper.swift`, `app/Tests/MacipelagoCoreTests/HelperTests.swift`,
-  `app/Tests/MacipelagoCoreTests/TestSupport.swift` (`makeBase()` moved out of `SessionTests.swift`)
-- Modify: `app/Sources/MacipelagoCore/Packets.swift`, `app/Sources/MacipelagoCore/Session.swift`,
-  `app/Tests/MacipelagoCoreTests/PacketsTests.swift`, `app/Tests/MacipelagoCoreTests/SessionTests.swift`
+- Create: `app/Sources/PallagoCore/Helper.swift`, `app/Tests/PallagoCoreTests/HelperTests.swift`,
+  `app/Tests/PallagoCoreTests/TestSupport.swift` (`makeBase()` moved out of `SessionTests.swift`)
+- Modify: `app/Sources/PallagoCore/Packets.swift`, `app/Sources/PallagoCore/Session.swift`,
+  `app/Tests/PallagoCoreTests/PacketsTests.swift`, `app/Tests/PallagoCoreTests/SessionTests.swift`
 
 **Interfaces:**
 - Produces:
@@ -463,7 +463,7 @@ public func apply(_ event: HelperEvent, to state: inout SessionState)        // 
   #expect(decodeHelperEvent(#"{"event":"later"}"#) == nil)
 }
 @Test func notesForReasons() {
-  #expect(AvailabilityNote.forReason("unknown_game") == "Macipelago can't tell what's available in this game yet.")
+  #expect(AvailabilityNote.forReason("unknown_game") == "Pallago can't tell what's available in this game yet.")
   #expect(AvailabilityNote.forReason("opted_out") == "This game's authors ask trackers not to show what's available.")
   #expect(AvailabilityNote.forReason("weird") == "Couldn't work out what's available for this game.")
 }
@@ -488,8 +488,8 @@ public func apply(_ event: HelperEvent, to state: inout SessionState)        // 
 ### Task 5: Available checks in regions, filter and sort
 
 **Files:**
-- Modify: `app/Sources/MacipelagoCore/Regions.swift`, `app/Sources/MacipelagoCore/Session.swift`
-  (`regions` passes `available`), `app/Tests/MacipelagoCoreTests/RegionsTests.swift`
+- Modify: `app/Sources/PallagoCore/Regions.swift`, `app/Sources/PallagoCore/Session.swift`
+  (`regions` passes `available`), `app/Tests/PallagoCoreTests/RegionsTests.swift`
 
 **Interfaces:**
 - Consumes: `SessionState.available` (Task 4).
@@ -539,10 +539,10 @@ canonically equivalent strings as equal.
 ### Task 6: Running the helper from the app
 
 **Files:**
-- Create: `app/Sources/MacipelagoCore/AvailabilityService.swift`,
-  `app/Tests/MacipelagoCoreTests/AvailabilityServiceTests.swift`
-- Modify: `app/Sources/MacipelagoCore/APClient.swift`, `app/Sources/Macipelago/MacipelagoApp.swift`,
-  `app/Tests/MacipelagoCoreTests/APClientTests.swift`
+- Create: `app/Sources/PallagoCore/AvailabilityService.swift`,
+  `app/Tests/PallagoCoreTests/AvailabilityServiceTests.swift`
+- Modify: `app/Sources/PallagoCore/APClient.swift`, `app/Sources/Pallago/PallagoApp.swift`,
+  `app/Tests/PallagoCoreTests/APClientTests.swift`
 
 **Interfaces:**
 - Consumes: `HelperRequest`, `encodeHelperRequest`, `decodeHelperEvent`, `apply(_: HelperEvent, to:)`,
@@ -588,7 +588,7 @@ environment = the app's environment plus `SKIP_REQUIREMENTS_UPDATE=1` and
   `.off(failed)`. A `send` that throws → `.off(failed)`, channel stopped.
 - A reconnect to the same room produces the same key: the helper keeps running.
 
-`MacipelagoApp` and `runProbe` create `AvailabilityService(store:launch: { try HelperConfig.development().map(HelperProcess.launch) })`
+`PallagoApp` and `runProbe` create `AvailabilityService(store:launch: { try HelperConfig.development().map(HelperProcess.launch) })`
 and pass it to `APClient`. `runProbe` waits after `.connected` until availability is `.ready` or
 `.off` with a non-empty note (60 s budget, then prints anyway) and prints:
 `<game> · <slot>: <done> of <total> checks, <n> items, <a> available` when ready, or
@@ -624,9 +624,9 @@ and pass it to `APClient`. `runProbe` waits after `.connected` until availabilit
 ### Task 7: Tracker UI, demo data, live check
 
 **Files:**
-- Modify: `app/Sources/Macipelago/TrackerView.swift`, `app/Sources/Macipelago/MacipelagoApp.swift`
-  (`RootView` passes availability to `TrackerView`), `app/Sources/MacipelagoCore/SampleData.swift`,
-  `app/Tests/MacipelagoCoreTests/SessionTests.swift`
+- Modify: `app/Sources/Pallago/TrackerView.swift`, `app/Sources/Pallago/PallagoApp.swift`
+  (`RootView` passes availability to `TrackerView`), `app/Sources/PallagoCore/SampleData.swift`,
+  `app/Tests/PallagoCoreTests/SessionTests.swift`
 - Create: `docs/superpowers/plans/evidence/available-light.png`, `available-dark.png`,
   `available-live.png`
 
@@ -661,7 +661,7 @@ Decisions:
   run `swift test` — expected: fails. Implement `SampleData`; run — expected: passes.
 - [ ] **Step 2: Implement the view changes.** Run `swift build` — expected: `Build complete!`
   with no warnings from `Sources/`; `swift test` — all pass.
-- [ ] **Step 3: Look at it, light and dark.** `swift run Macipelago --demo --appearance light`,
+- [ ] **Step 3: Look at it, light and dark.** `swift run Pallago --demo --appearance light`,
   then `dark`; screenshot each. Check: "14 available now" pill, Available selected, regions with
   pills on top, "available" pills on not-done rows only, done rows struck through at the bottom,
   dark mode with no light-mode colour left behind. Save as `available-light.png` / `available-dark.png`.
@@ -670,21 +670,21 @@ Decisions:
   run `SKIP_REQUIREMENTS_UPDATE=1 ../venv/bin/python Generate.py --player_files_path ../seed/players --outputpath ../seed`,
   then `SKIP_REQUIREMENTS_UPDATE=1 ../venv/bin/python MultiServer.py --host 127.0.0.1 --port 38281 ../seed/AP_<seed>.zip`
   in the background. Record its PID; stop it by PID at the end.
-- [ ] **Step 5: Probe.** `swift run Macipelago --probe 127.0.0.1:38281 Bridge` — expected:
+- [ ] **Step 5: Probe.** `swift run Pallago --probe 127.0.0.1:38281 Bridge` — expected:
   `Pokemon Emerald · Bridge: 0 of <total> checks, 0 items, <a> available` with `0 < a < total`.
   In the server console: `/send Bridge Stone Badge` and `/send Bridge HM01 Cut`; probe again —
   expected: `2 items` and an available count greater than before. If it is not greater, stop and
   report; do not adjust the expectation.
 - [ ] **Step 6: Window, live.** Pre-fill the connect form with
-  `defaults write Macipelago lastAddress 127.0.0.1:38281` and `defaults write Macipelago lastSlot Bridge`
-  (typing through Orca computer use does not register). Launch `swift run Macipelago`, connect —
+  `defaults write Pallago lastAddress 127.0.0.1:38281` and `defaults write Pallago lastSlot Bridge`
+  (typing through Orca computer use does not register). Launch `swift run Pallago`, connect —
   expected: title bar `127.0.0.1:38281`; "Working out what's available…" then pills and the
   Available filter. `/send Bridge Rare Candy` — expected: an Activity row "Received Rare Candy
   from Server". Find the helper's PID (`pgrep -f availability_helper.py`, only the one this run
   started) and kill it — expected: pills and the Available filter disappear, Left is selected,
   and the note reads "Couldn't work out what's available for this game." Screenshot the window
-  before the kill as `available-live.png`. Afterwards `defaults delete Macipelago lastAddress`
-  and `defaults delete Macipelago lastSlot`.
+  before the kill as `available-live.png`. Afterwards `defaults delete Pallago lastAddress`
+  and `defaults delete Pallago lastSlot`.
 - [ ] **Step 7: Quit cleanly.** Quit the app — expected: `pgrep -f availability_helper.py`
   finds nothing within 5 s.
 - [ ] **Step 8: Commit** the view, sample data and three screenshots: "Show availability in the tracker".

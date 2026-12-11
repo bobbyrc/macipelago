@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import MacipelagoCore
+@testable import PallagoCore
 
 
 @Test func connectedFillsCountsAndGame() {

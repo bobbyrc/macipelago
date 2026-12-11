@@ -1,6 +1,6 @@
 import AppKit
 import Foundation
-import MacipelagoCore
+import PallagoCore
 import SwiftUI
 
 @main
@@ -12,7 +12,7 @@ enum Main {
       Task { await runProbe(Array(args.dropFirst())) }
       dispatchMain()
     }
-    MacipelagoApp.main()
+    PallagoApp.main()
   }
 }
 
@@ -20,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
-struct MacipelagoApp: App {
+struct PallagoApp: App {
   @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
   private let store = SessionStore()
   private let client: APClient
@@ -72,7 +72,7 @@ struct RootView: View {
     let total = state.totalCount
     let showRoom = state.status == .connected || state.status == .reconnecting
     VStack(spacing: 0) {
-      Text(showRoom && !state.room.isEmpty ? state.room : "Macipelago")
+      Text(showRoom && !state.room.isEmpty ? state.room : "Pallago")
         .font(.system(size: 12)).foregroundStyle(c(.muted))
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, 78)  // clears the window buttons
@@ -103,7 +103,7 @@ struct RootView: View {
 @MainActor
 func runProbe(_ args: [String]) async -> Never {
   guard args.count >= 2 else {
-    writeError("usage: Macipelago --probe <address> <slot> [password]")
+    writeError("usage: Pallago --probe <address> <slot> [password]")
     exit(64)
   }
   let address = args[0]

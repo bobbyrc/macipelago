@@ -1,5 +1,5 @@
 import Testing
-@testable import MacipelagoCore
+@testable import PallagoCore
 
 let emerald = [1: "Route 102 - Item", 2: "Route 102 - Hidden Item", 3: "Petalburg City - Gym Leader", 4: "Champion"]
 @Test func groupsByPrefix() {

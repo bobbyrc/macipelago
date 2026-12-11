@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import MacipelagoCore
+@testable import PallagoCore
 
 @Test func encodesStart() throws {
   #expect(try encodeHelperRequest(.start(game: "Pokemon Emerald", slot: 1, slotName: "Bridge", team: 0, slotData: .object(["goal": .int(0)]), locations: [12, 10]))
@@ -16,7 +16,7 @@ import Testing
   #expect(decodeHelperEvent(#"{"event":"later"}"#) == nil)
 }
 @Test func notesForReasons() {
-  #expect(AvailabilityNote.forReason("unknown_game") == "Macipelago can't tell what's available in this game yet.")
+  #expect(AvailabilityNote.forReason("unknown_game") == "Pallago can't tell what's available in this game yet.")
   #expect(AvailabilityNote.forReason("opted_out") == "This game's authors ask trackers not to show what's available.")
   #expect(AvailabilityNote.forReason("weird") == "Couldn't work out what's available for this game.")
 }

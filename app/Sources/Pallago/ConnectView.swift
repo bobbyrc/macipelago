@@ -1,4 +1,4 @@
-import MacipelagoCore
+import PallagoCore
 import SwiftUI
 
 /// Stand-in for the Getting started flow: just enough to reach a room.

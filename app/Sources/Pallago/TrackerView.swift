@@ -1,4 +1,4 @@
-import MacipelagoCore
+import PallagoCore
 import SwiftUI
 
 struct TrackerView: View {
@@ -21,7 +21,7 @@ struct TrackerView: View {
   private func c(_ t: Token) -> Color { Theme.color(t, scheme) }
 
   var body: some View {
-    let shown = MacipelagoCore.filter(regions, by: filter)
+    let shown = PallagoCore.filter(regions, by: filter)
     let counts = Dictionary(regions.map { ($0.name, ($0.done, $0.total, $0.available)) }, uniquingKeysWith: { first, _ in first })
     let fewRegions = regions.count <= 3
     let fewAvailable = regions.filter { $0.available > 0 }.count <= 3

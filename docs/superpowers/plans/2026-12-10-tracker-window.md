@@ -2,13 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A native Macipelago window that connects to an Archipelago room as a tracker and shows,
+**Goal:** A native Pallago window that connects to an Archipelago room as a tracker and shows,
 in the Cartridge look, which checks are done and which are left, plus a live activity feed.
 
-**Architecture:** One Swift package in `app/` with two targets. `MacipelagoCore` holds everything
+**Architecture:** One Swift package in `app/` with two targets. `PallagoCore` holds everything
 that is not pixels (protocol types, a pure state reducer, region grouping, the WebSocket client)
-and is fully unit-tested. `Macipelago` is a thin SwiftUI executable that renders
-`MacipelagoCore`'s state. The app is its own connection to the room (tag `Tracker`); it does not
+and is fully unit-tested. `Pallago` is a thin SwiftUI executable that renders
+`PallagoCore`'s state. The app is its own connection to the room (tag `Tracker`); it does not
 talk to the emulator or to Python in this plan.
 
 **Tech Stack:** Swift 6 (SwiftPM, no Xcode project), SwiftUI, Observation (`@Observable`),
@@ -40,7 +40,7 @@ must look complete.
   `swift test` from `app/`; needs Xcode installed; build with
   `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
 - No third-party packages.
-- App name in all UI copy: `Macipelago`.
+- App name in all UI copy: `Pallago`.
 - Connect to the room with `tags: ["Tracker"]`, `game: ""`, `items_handling: 7`,
   `slot_data: true`, `version: {"major":0,"minor":6,"build":9,"class":"Version"}`. A tracker
   never sends `LocationChecks`.
@@ -76,20 +76,20 @@ task named.
 ```
 app/
   Package.swift
-  Sources/MacipelagoCore/
+  Sources/PallagoCore/
     Packets.swift      wire types: decode server packets, encode client packets
     Regions.swift      Check, Region, grouping, filter and sort
     Session.swift      SessionState + the pure reducer apply(_:to:)
     APClient.swift     WebSocket transport, handshake, reconnect; owns an observable SessionStore
     SampleData.swift   a fixed Emerald-like state for --demo and tests
-  Sources/Macipelago/
-    MacipelagoApp.swift  entry point, window, --demo / --probe flags
+  Sources/Pallago/
+    PallagoApp.swift  entry point, window, --demo / --probe flags
     Theme.swift          colour tokens (light/dark), fonts, shared small views (ProgressBar, Pill)
     SidebarView.swift
     TrackerView.swift
     ActivityView.swift
     ConnectView.swift
-  Tests/MacipelagoCoreTests/
+  Tests/PallagoCoreTests/
     PacketsTests.swift  RegionsTests.swift  SessionTests.swift  APClientTests.swift
 ```
 
@@ -98,9 +98,9 @@ app/
 ### Task 1: Package and wire types
 
 **Files:**
-- Create: `app/Package.swift`, `app/Sources/MacipelagoCore/Packets.swift`,
-  `app/Sources/Macipelago/MacipelagoApp.swift` (placeholder that prints the app name so the
-  executable target builds), `app/Tests/MacipelagoCoreTests/PacketsTests.swift`
+- Create: `app/Package.swift`, `app/Sources/PallagoCore/Packets.swift`,
+  `app/Sources/Pallago/PallagoApp.swift` (placeholder that prints the app name so the
+  executable target builds), `app/Tests/PallagoCoreTests/PacketsTests.swift`
 - Modify: `.gitignore` (add `.build/`)
 
 **Interfaces:**
@@ -132,9 +132,9 @@ public enum ClientPacket: Equatable, Sendable {
 public func encodePackets(_ packets: [ClientPacket]) throws -> String
 ```
 
-- [ ] **Step 1: Write `Package.swift`**: package `Macipelago`, `platforms: [.macOS(.v14)]`,
-  targets `MacipelagoCore` (library target), `Macipelago` (executable, depends on Core),
-  `MacipelagoCoreTests` (depends on Core).
+- [ ] **Step 1: Write `Package.swift`**: package `Pallago`, `platforms: [.macOS(.v14)]`,
+  targets `PallagoCore` (library target), `Pallago` (executable, depends on Core),
+  `PallagoCoreTests` (depends on Core).
 
 - [ ] **Step 2: Write failing tests** in `PacketsTests.swift`:
 
@@ -177,7 +177,7 @@ public func encodePackets(_ packets: [ClientPacket]) throws -> String
 ### Task 2: Checks, regions, filter and sort
 
 **Files:**
-- Create: `app/Sources/MacipelagoCore/Regions.swift`, `app/Tests/MacipelagoCoreTests/RegionsTests.swift`
+- Create: `app/Sources/PallagoCore/Regions.swift`, `app/Tests/PallagoCoreTests/RegionsTests.swift`
 
 **Interfaces:**
 - Produces:
@@ -237,8 +237,8 @@ let emerald = [1: "Route 102 - Item", 2: "Route 102 - Hidden Item", 3: "Petalbur
 ### Task 3: Session state and reducer
 
 **Files:**
-- Create: `app/Sources/MacipelagoCore/Session.swift`, `app/Sources/MacipelagoCore/SampleData.swift`,
-  `app/Tests/MacipelagoCoreTests/SessionTests.swift`
+- Create: `app/Sources/PallagoCore/Session.swift`, `app/Sources/PallagoCore/SampleData.swift`,
+  `app/Tests/PallagoCoreTests/SessionTests.swift`
 
 **Interfaces:**
 - Consumes: `ServerPacket`, `NetworkItem`, `NetworkPlayer`, `GameData`, `buildRegions` (Tasks 1–2).
@@ -318,7 +318,7 @@ Write each as real assertions with the values above; `now` is a fixed `Date(time
 ### Task 4: WebSocket client
 
 **Files:**
-- Create: `app/Sources/MacipelagoCore/APClient.swift`, `app/Tests/MacipelagoCoreTests/APClientTests.swift`
+- Create: `app/Sources/PallagoCore/APClient.swift`, `app/Tests/PallagoCoreTests/APClientTests.swift`
 
 **Interfaces:**
 - Consumes: `decodePackets`, `encodePackets`, `apply`, `SessionState`.
@@ -379,11 +379,11 @@ a full DataPackage is larger than the 1 MiB default.
 Proves Tasks 1–4 against Archipelago itself before any UI exists.
 
 **Files:**
-- Modify: `app/Sources/Macipelago/MacipelagoApp.swift`
+- Modify: `app/Sources/Pallago/PallagoApp.swift`
 
 **Interfaces:**
 - Consumes: `APClient`, `SessionStore`.
-- Produces: `Macipelago --probe <address> <slot> [password]` prints one line,
+- Produces: `Pallago --probe <address> <slot> [password]` prints one line,
   `<game> · <slot>: <done> of <total> checks, <n> items`, then exits 0; on refusal prints the
   refusal message to stderr and exits 1.
 
@@ -393,10 +393,10 @@ Proves Tasks 1–4 against Archipelago itself before any UI exists.
   and a generated Emerald seed (see `docs/design.md`, "Evidence", for how the bridge test did
   it). Run `python MultiServer.py --host 127.0.0.1 --port 38281 <seed>.archipelago`. Record the
   server's PID and stop it by PID when done.
-- [ ] **Step 3: Run** `swift run Macipelago --probe 127.0.0.1:38281 Bridge` — expected:
+- [ ] **Step 3: Run** `swift run Pallago --probe 127.0.0.1:38281 Bridge` — expected:
   `Pokemon Emerald · Bridge: 0 of <total> checks, 0 items` with `<total>` equal to the location
   count the generator's spoiler log reports for that player.
-- [ ] **Step 4: Run** `swift run Macipelago --probe 127.0.0.1:38281 Nobody` — expected: stderr
+- [ ] **Step 4: Run** `swift run Pallago --probe 127.0.0.1:38281 Nobody` — expected: stderr
   `No player with that name is in this room.`, exit code 1.
 - [ ] **Step 5:** In the server console run `/send Bridge Rare Candy`, re-run Step 3 — expected:
   `1 items`.
@@ -405,14 +405,14 @@ Proves Tasks 1–4 against Archipelago itself before any UI exists.
 ### Task 6: Theme and the window
 
 **Files:**
-- Create: `app/Sources/Macipelago/Theme.swift`, `SidebarView.swift`, `TrackerView.swift`,
+- Create: `app/Sources/Pallago/Theme.swift`, `SidebarView.swift`, `TrackerView.swift`,
   `ActivityView.swift`, `ConnectView.swift`
-- Modify: `app/Sources/Macipelago/MacipelagoApp.swift`
+- Modify: `app/Sources/Pallago/PallagoApp.swift`
 
 **Interfaces:**
 - Consumes: `SessionStore`, `SessionState`, `Region`, `Check`, `TrackerFilter`, `filter`,
   `Activity`, `APClient`, `SampleData`.
-- Produces: `Macipelago` opens the main window; `Macipelago --demo` opens it showing
+- Produces: `Pallago` opens the main window; `Pallago --demo` opens it showing
   `SampleData.emerald` with no network.
 
 Decisions:
@@ -458,7 +458,7 @@ Decisions:
 - [ ] **Step 2: Implement the four views.**
 - [ ] **Step 3: Run** `swift build` — expected: `Build complete!` with no warnings from
   `Sources/`. Run `swift test` — expected: all pass.
-- [ ] **Step 4: Look at it, light.** Run `swift run Macipelago --demo`, screenshot the window,
+- [ ] **Step 4: Look at it, light.** Run `swift run Pallago --demo`, screenshot the window,
   and compare with `docs/superpowers/specs/mockups/cartridge-light-dark.jpeg` (left window).
   Check: paper background, deep green sidebar, 10 pt round bars, rounded bold headings, "61 of
   194 checks", done checks struck through and below not-done ones, no blank pane.

@@ -41,7 +41,7 @@ public enum Availability: Equatable, Sendable { case off(String), working, ready
 public enum AvailabilityNote {
   public static let working = "Working out what's available…"
   public static let missingHelper = "Can't show what's available: the availability helper isn't installed."
-  public static let noAdapter = "Macipelago can't tell what's available in this game yet."
+  public static let noAdapter = "Pallago can't tell what's available in this game yet."
   public static let optedOut = "This game's authors ask trackers not to show what's available."
   public static let failed = "Couldn't work out what's available for this game."
 
