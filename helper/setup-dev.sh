@@ -13,12 +13,13 @@ if [ ! -d "$AP/.git" ]; then
 fi
 git -C "$AP" checkout --quiet "$AP_COMMIT"
 
-if [ ! -f "$AP/worlds/tracker/TrackerCore.py" ]; then
+if [ "$(cat "$AP/worlds/tracker/.ut-commit" 2>/dev/null)" != "$UT_COMMIT" ]; then
   tmp="$(mktemp -d)"
   git clone --depth 1 --branch Tracker_v0.3.9 https://github.com/FarisTheAncient/Archipelago.git "$tmp/ut"
   [ "$(git -C "$tmp/ut" rev-parse HEAD)" = "$UT_COMMIT" ] || { echo "Universal Tracker tag Tracker_v0.3.9 is not $UT_COMMIT" >&2; exit 1; }
   rm -rf "$AP/worlds/tracker"
   cp -R "$tmp/ut/worlds/tracker" "$AP/worlds/tracker"
+  echo "$UT_COMMIT" > "$AP/worlds/tracker/.ut-commit"
   rm -rf "$tmp"
 fi
 
