@@ -57,12 +57,15 @@ public struct HelperConfig: Sendable {
   }
 }
 
+public struct HelperClosed: Error {}
+
 public final class HelperProcess: HelperChannel, @unchecked Sendable {
   public let lines: AsyncStream<String>
   private let process = Process()
   private let stdin = Pipe()
   private let lock = NSLock()
-  private var stdinClosed = false
+  private var closed = false
+  private let writer = DispatchQueue(label: "pallago.helper.stdin")
   private var reader: Task<Void, Never>?
 
   private init(_ config: HelperConfig) throws {
@@ -85,15 +88,22 @@ public final class HelperProcess: HelperChannel, @unchecked Sendable {
 
   public static func launch(_ config: HelperConfig) throws -> HelperChannel { try HelperProcess(config) }
 
-  // shortcut: blocking pipe write on the main actor; a helper busy importing can stall the UI if the pipe fills — move writes off the main actor when bundling (plan 3)
   public func send(_ line: String) throws {
-    try stdin.fileHandleForWriting.write(contentsOf: Data((line + "\n").utf8))
+    if lock.withLock({ closed }) { throw HelperClosed() }
+    let data = Data((line + "\n").utf8)
+    let handle = stdin.fileHandleForWriting
+    writer.async { [self] in
+      do { try handle.write(contentsOf: data) } catch { stop() }
+    }
   }
 
   public func stop() {
-    let first = lock.withLock { defer { stdinClosed = true }; return !stdinClosed }
-    if first { try? stdin.fileHandleForWriting.close() }
+    let first = lock.withLock { defer { closed = true }; return !closed }
+    guard first else { return }
+    // Terminate first: a write blocked on a full pipe only returns once the reader is gone.
     if process.isRunning { process.terminate() }
+    let handle = stdin.fileHandleForWriting
+    writer.async { try? handle.close() }
   }
 }
 
@@ -108,10 +118,18 @@ public final class HelperProcess: HelperChannel, @unchecked Sendable {
   private var key: Key?
   private var token = 0          // identifies the current channel; readers holding an older token are ignored
   private var itemsSent = 0
+  private var awaiting = 0       // items requests sent without a reply yet
+  private var replies = 0        // events decoded on the current token
+  private let replyDeadline: Duration
+  private let sleep: @Sendable (Duration) async throws -> Void
 
-  public init(store: SessionStore, launch: @escaping @MainActor () throws -> HelperChannel?) {
+  public init(store: SessionStore, launch: @escaping @MainActor () throws -> HelperChannel?,
+                  replyDeadline: Duration = .seconds(30),
+                  sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
     self.store = store
     self.launch = launch
+    self.replyDeadline = replyDeadline
+    self.sleep = sleep
   }
 
   public func sessionChanged() {
@@ -153,6 +171,8 @@ public final class HelperProcess: HelperChannel, @unchecked Sendable {
     let old = channel
     channel = nil
     itemsSent = 0
+    awaiting = 0
+    replies = 0
     old?.stop()
   }
 
@@ -163,6 +183,16 @@ public final class HelperProcess: HelperChannel, @unchecked Sendable {
   private func sendItemsThrowing(_ s: SessionState) throws {
     try channel?.send(try encodeHelperRequest(.items(s.items.map(\.network))))
     itemsSent = s.items.count
+    awaiting += 1
+    let (t, r) = (token, replies)
+    Task { @MainActor [weak self, sleep, replyDeadline] in
+      try? await sleep(replyDeadline)
+      self?.deadlinePassed(token: t, repliesAtArm: r)
+    }
+  }
+
+  private func deadlinePassed(token t: Int, repliesAtArm r: Int) {
+    if t == token && awaiting > 0 && replies == r { fail() }
   }
 
   private func fail() {
@@ -172,6 +202,11 @@ public final class HelperProcess: HelperChannel, @unchecked Sendable {
 
   private func handle(_ line: String, token mine: Int) {
     guard mine == token, let event = decodeHelperEvent(line) else { return }
+    replies += 1
+    switch event {
+    case .available: awaiting = max(0, awaiting - 1)
+    case .unavailable: awaiting = 0
+    }
     apply(event, to: &store.state)
   }
 

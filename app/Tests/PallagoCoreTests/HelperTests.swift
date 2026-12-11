@@ -85,3 +85,29 @@ private func makeBundleResources(python: Bool) throws -> URL {
   defer { try? FileManager.default.removeItem(at: root) }
   #expect(HelperConfig.bundled(resources: root, userDirectory: root, inherited: [:]) == nil)
 }
+
+private func sleepConfig() -> HelperConfig {
+  HelperConfig(executable: URL(fileURLWithPath: "/bin/sleep"), arguments: ["30"],
+               workingDirectory: FileManager.default.temporaryDirectory, environment: [:])
+}
+
+@Test func sendReturnsPromptlyWhenHelperNeverReads() async throws {
+  let helper = try HelperProcess.launch(sleepConfig())
+  let line = String(repeating: "x", count: 1 << 20)
+  let elapsed = try ContinuousClock().measure { try helper.send(line) }
+  #expect(elapsed < .milliseconds(500))
+  helper.stop()
+  let finished = await withTaskGroup(of: Bool.self) { group in
+    group.addTask { for await _ in helper.lines {}; return true }
+    group.addTask { try? await Task.sleep(for: .seconds(2)); return false }
+    defer { group.cancelAll() }
+    return await group.next() ?? false
+  }
+  #expect(finished)
+}
+
+@Test func sendAfterStopThrows() throws {
+  let helper = try HelperProcess.launch(sleepConfig())
+  helper.stop()
+  #expect(throws: HelperClosed.self) { try helper.send("x") }
+}

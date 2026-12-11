@@ -181,3 +181,60 @@ final class FakeChannel: HelperChannel, @unchecked Sendable {
   let end = await iterator.next()
   #expect(end == nil)
 }
+
+@Test @MainActor func noReplyBeforeDeadlineTurnsAvailabilityOff() async {
+  let fake = FakeChannel(), sleeper = ManualSleeper()
+  let store = connectedStore()
+  let service = AvailabilityService(store: store, launch: Launcher([fake]).launch, sleep: sleeper.sleep)
+  service.sessionChanged()
+  await eventually { sleeper.pending == 1 }
+  sleeper.fire()
+  await eventually { store.state.availability == .off(AvailabilityNote.failed) }
+  #expect(store.state.availability == .off(AvailabilityNote.failed))
+  #expect(fake.isStopped)
+}
+
+@Test @MainActor func replyBeforeDeadlineKeepsHelper() async {
+  let fake = FakeChannel(), sleeper = ManualSleeper()
+  let store = connectedStore()
+  let service = AvailabilityService(store: store, launch: Launcher([fake]).launch, sleep: sleeper.sleep)
+  service.sessionChanged()
+  fake.push(#"{"event":"available","locations":[11]}"#)
+  await eventually { store.state.availability == .ready([11]) }
+  await eventually { sleeper.pending == 1 }
+  sleeper.fire()
+  try? await Task.sleep(for: .milliseconds(50))
+  #expect(store.state.availability == .ready([11]))
+  #expect(!fake.isStopped)
+}
+
+@Test @MainActor func unavailableReplyDisarmsDeadline() async {
+  let fake = FakeChannel(), sleeper = ManualSleeper()
+  let store = connectedStore()
+  let service = AvailabilityService(store: store, launch: Launcher([fake]).launch, sleep: sleeper.sleep)
+  service.sessionChanged()
+  fake.push(#"{"event":"unavailable","reason":"no_adapter"}"#)
+  await eventually { store.state.availability == .off(AvailabilityNote.forReason("no_adapter")) }
+  await eventually { sleeper.pending == 1 }
+  sleeper.fire()
+  try? await Task.sleep(for: .milliseconds(50))
+  #expect(store.state.availability == .off(AvailabilityNote.forReason("no_adapter")))
+  #expect(!fake.isStopped)
+}
+
+@Test @MainActor func oldChannelDeadlineIgnoredAfterReconnect() async {
+  let first = FakeChannel(), second = FakeChannel(), sleeper = ManualSleeper()
+  let store = connectedStore()
+  let service = AvailabilityService(store: store, launch: Launcher([first, second]).launch, sleep: sleeper.sleep)
+  service.sessionChanged()
+  store.state.slotData = .object(["x": .int(1)])
+  service.sessionChanged()
+  await eventually { sleeper.pending == 2 }
+  // Fire only the stale timer by letting the second channel have replied first.
+  second.push(#"{"event":"available","locations":[12]}"#)
+  await eventually { store.state.availability == .ready([12]) }
+  sleeper.fire()
+  try? await Task.sleep(for: .milliseconds(50))
+  #expect(!second.isStopped)
+  #expect(store.state.availability == .ready([12]))
+}

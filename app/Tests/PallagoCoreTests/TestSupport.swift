@@ -21,3 +21,15 @@ func makeBase() -> SessionState {
     slotGames: [1: "Pokemon Emerald", 2: "Other"]), to: &state, now: now)
   return state
 }
+
+/// A sleep that suspends until the test calls `fire()`.
+final class ManualSleeper: @unchecked Sendable {
+  private let lock = NSLock()
+  private var waiting: [CheckedContinuation<Void, Never>] = []
+  func sleep(_ d: Duration) async { await withCheckedContinuation { c in lock.withLock { waiting.append(c) } } }
+  var pending: Int { lock.withLock { waiting.count } }
+  func fire() {
+    let all = lock.withLock { defer { waiting = [] }; return waiting }
+    all.forEach { $0.resume() }
+  }
+}
