@@ -8,5 +8,4 @@ These back the "Availability" section of `../2026-12-09-client-tracker-ui-design
 
 To run: check out Archipelago 0.6.9 (commit e460ba5), copy `worlds/tracker` from
 FarisTheAncient/Archipelago v0.3.9 into it, create an empty `Players/` folder, install its
-requirements into a Python 3.13 venv, put the vanilla Emerald ROM where `host.yaml` expects it,
-then from the Archipelago folder run `python /path/to/spike_ut.py` with these files on `PYTHONPATH`.
+requirements into a Python 3.13 venv, then from the Archipelago folder run `python /path/to/spike_ut.py` with these files on `PYTHONPATH`.
