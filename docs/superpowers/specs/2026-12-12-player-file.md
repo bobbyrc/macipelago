@@ -24,7 +24,7 @@ their game, chooses a player name, changes a few options or none, and saves or s
   the footer says where the file went.
 - **Remembered per game:** the name, the changed options and where the file was last saved
   (`UserDefaults` key `playerFile.<game>`). Picking that game again restores them.
-- "Done" (or Esc) calls `onDone`.
+- "‹ Home" (or Esc) calls `onDone`.
 
 Screenshots: `docs/superpowers/plans/evidence/player-file-*.png` (light and dark).
 

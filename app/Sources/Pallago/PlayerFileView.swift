@@ -120,6 +120,10 @@ struct PlayerFileView: View {
   private var header: some View {
     HStack(alignment: .top, spacing: 12) {
       VStack(alignment: .leading, spacing: 3) {
+        Button(action: onDone) { Label("Home", systemImage: "chevron.left") }
+          .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(c(.muted))
+          .keyboardShortcut(.cancelAction)
+          .padding(.bottom, 6)
         Text("Make your player file").font(.rounded(19)).foregroundStyle(c(.text))
           .accessibilityAddTraits(.isHeader)
         Text("The host of a game asks each player for one of these. It tells Archipelago which game you're playing and how you'd like it set up.")
@@ -127,9 +131,6 @@ struct PlayerFileView: View {
           .fixedSize(horizontal: false, vertical: true)
       }
       Spacer()
-      Button("Done", action: onDone)
-        .font(.system(size: 13))
-        .keyboardShortcut(.cancelAction)
     }
     .padding(.horizontal, 22).padding(.vertical, 16)
   }
@@ -230,18 +231,11 @@ struct PlayerFileView: View {
       Button("Share…") { Task { await share(game) } }
         .disabled(!canMake)
         .background(ShareAnchor(box: shareAnchor))
-      Button(action: { Task { await save(game) } }) {
-        Text("Save…")
-          .font(.system(size: 13, weight: .semibold))
-          .foregroundStyle(c(.onAccent))
-          .padding(.horizontal, 18).padding(.vertical, 6)
-          .background(c(scheme == .dark ? .accent : .accentText), in: Capsule())
-          .opacity(canMake ? 1 : 0.45)
-      }
-      .buttonStyle(.plain)
-      .disabled(!canMake)
-      .keyboardShortcut("s")
-      .accessibilityLabel("Save")
+      Button("Save…") { Task { await save(game) } }
+        .buttonStyle(AccentButtonStyle(enabled: canMake))
+        .disabled(!canMake)
+        .keyboardShortcut("s")
+        .accessibilityLabel("Save")
     }
     .font(.system(size: 13))
     .padding(.horizontal, 22).padding(.vertical, 12)
