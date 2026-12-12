@@ -16,7 +16,7 @@ The app must provide:
 - everything else needed to play: patching the ROM, the game-specific client logic, SNI, and
   launching the emulator, but not the emulator or the ROM themselves.
 
-Non-goals for v1: generating or hosting seeds, PC games (their mods talk to the server
+Non-goals for v1: PC games (their mods talk to the server
 themselves; the app is still useful to them as a text client and tracker), per-game map trackers,
 and Windows or Linux.
 
@@ -82,10 +82,14 @@ into memory. How it reaches the emulator depends on the game. In the official re
    relocatable universal2 CPython 3.13 build. Archipelago rejects 3.14+ on macOS, and the Emerald
    world needs `pkg_resources`, so pin `setuptools<81`.
 
-6. **Bind everything to localhost.** Archipelago's server listens on all interfaces by default
-   (it printed the public IP during testing), and RetroArch's network RetroPad listens on all
-   interfaces. Any server or remote input the app starts gets `--host 127.0.0.1` or the
-   equivalent.
+6. **Bind everything to localhost, except a game the player chose to host on this Mac.**
+   Archipelago's server listens on all interfaces by default (it printed the public IP during
+   testing), and RetroArch's network RetroPad listens on all interfaces. Any server or remote
+   input the app starts gets `--host 127.0.0.1` or the equivalent. The one exception is the
+   server behind "Host a game → On this Mac" (`helper/host.py serve`): friends must reach it, so
+   it binds all interfaces, only after the player picks that option, with an optional password
+   and plain words about same-network play and port forwarding. It stops when the app quits.
+   Tests still bind it to 127.0.0.1. See `superpowers/specs/2026-12-12-host.md`.
 
 ## The RetroArch bridge
 

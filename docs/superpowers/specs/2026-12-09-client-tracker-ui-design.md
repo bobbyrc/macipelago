@@ -23,8 +23,8 @@ Goals:
 - A compact mode sits beside the emulator during play **(Bobby)**.
 - Light and dark appearances, both first-class **(Bobby)**.
 
-Non-goals for this version: per-game map trackers, seed generation and hosting UI, themes beyond
-Cartridge, iOS or iPadOS.
+Non-goals for this version: per-game map trackers, themes beyond Cartridge, iOS or iPadOS.
+(Hosting a game was a non-goal until 2026-12-12; see `2026-12-12-host.md`.)
 
 Anti-goals (it fails even if it works):
 
