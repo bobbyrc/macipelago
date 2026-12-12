@@ -1,17 +1,118 @@
-# pallago
+# Pallago
+
+A native macOS client and tracker for [Archipelago](https://archipelago.gg) multiworld randomizers.
+
+Archipelago ships no macOS build, and many of its games need BizHawk, which doesn't run on a Mac.
+Pallago's goal is one download: connect to a room, see what you've checked and what you can reach
+next, and (later) patch your ROM and launch the emulator, without installing Python or building
+anything.
+
+## Status
+
+Early, and not released yet.
+
+| Works today | Not yet |
+|---|---|
+| Joining a room as a tracker, with reconnect and back-off | Chat, hints, item lists |
+| Tracker window: checks by region, Available / All / Done filters, Activity list, light and dark | Compact mode, getting-started flow |
+| Which checks are reachable now ("available") for **Pokémon Emerald** | Availability for other games (they show a plain "can't work this out" note) |
+| A universal, Developer ID signed, notarized `Pallago.app` that bundles its own Python | ROM patching, emulator launch, SNI |
+| A RetroArch bridge (`bridge/`) that lets Archipelago's BizHawk clients run against RetroArch | Bundling the bridge into the app |
+
+The design is in [`docs/design.md`](docs/design.md) (architecture) and
+[`docs/superpowers/specs/`](docs/superpowers/specs/) (UI).
+
+## How it works
+
+```
+Pallago.app
+├─ SwiftUI app (app/)                  joins the room over WebSocket as a tracker
+│    └─ AvailabilityService            starts and supervises the helper, one per room
+└─ Contents/Resources
+     ├─ python/                        Python 3.13, universal2
+     ├─ Archipelago/                   pinned Archipelago source + Universal Tracker
+     └─ helper/availability_helper.py  newline-delimited JSON on stdin/stdout
+```
+
+The app sends the helper the room's slot data and every item received. The helper rebuilds the
+player's world with Archipelago and [Universal Tracker](https://github.com/FarisTheAncient/Archipelago)
+and replies with the locations reachable now. Per-game adapters in `helper/adapters.py` turn server
+slot data into game options, and only games with an adapter get availability.
+
 ## Development
 
-`mise.toml` wraps the commands below (`mise tasks` lists them): `mise run setup` once, then `dev [player]` (the app from source plus a fresh local Emerald room, connect form pre-filled; type `/send <player> <item>` in the terminal, `/exit` stops both), `test`, `run`, `demo [light|dark]`, `probe <address> <player>`, `room [player]` (hosts a fresh Pokemon Emerald seed on 127.0.0.1:38281; type `/send <player> <item>` in its console), `app` and `release`.
+You need macOS 14 or later, Xcode (not just the Command Line Tools), [mise](https://mise.jdx.dev)
+and [uv](https://docs.astral.sh/uv/).
 
-- Build and test the app: `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`, then `cd app && swift build` / `swift test`. The Xcode toolchain is required; the Command Line Tools lack SwiftUI's macro plugin.
-- Availability needs the Python helper environment: run `helper/setup-dev.sh` once (clones Archipelago and Universal Tracker into `helper/.dev`, which is not committed). Python tests: `helper/test.sh`.
-- `swift run Pallago --demo` opens the app with sample data (add `--appearance light|dark`).
-- `swift run Pallago --probe <address> <player>` connects to a room, prints one summary line and exits.
+```sh
+mise run setup     # once: clones Archipelago + Universal Tracker into helper/.dev, builds a venv
+mise run dev       # the app from source plus a fresh local Pokémon Emerald room
+mise run test      # Swift, helper and packaging tests
+```
 
-### Release build
+`mise run dev` fills in the connect form for you, so just click **Connect**. The terminal becomes
+the room's server console:
 
-- `packaging/build-app.sh`: builds and ad-hoc signs `build/Pallago.app` (universal).
-- `PALLAGO_SIGN_IDENTITY="Developer ID Application: …" packaging/build-app.sh`: same, signed for distribution (hardened runtime).
-- `packaging/check-bundle.sh build/Pallago.app`: runs the bundled helper on both architectures, re-verifies the signature and launches `--demo`.
-- `packaging/notarize.sh build/Pallago.app`: notarizes, staples and checks Gatekeeper accepts it.
-- One-time setup: a Developer ID Application certificate in the login keychain, and a notarytool profile: `xcrun notarytool store-credentials pallago-notary --key … --key-id … --issuer …`.
+```
+/send Bridge Stone Badge
+/send Bridge HM01 Cut
+/exit                      # stops the room and the app
+```
+
+Other tasks (`mise tasks` lists them all):
+
+| Task | What it does |
+|---|---|
+| `mise run run` | The app from source, no room |
+| `mise run demo [light\|dark]` | The app with built-in sample data, no network |
+| `mise run room [player]` | Just the local room, on `127.0.0.1:38281` |
+| `mise run probe <address> <player>` | Connects to a room, prints one line of progress and exits |
+| `mise run build` | Debug build of the app |
+| `mise run clean` | Deletes `app/.build` and `build/`, keeps `helper/.dev` |
+
+`mise.toml` sets `DEVELOPER_DIR` to Xcode, because the Command Line Tools lack SwiftUI's and
+Swift Testing's macros. Without mise, export
+`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` yourself.
+
+Version pins (Python, the Archipelago commit, the Universal Tracker tag) live in
+[`helper/pins.env`](helper/pins.env). Development and packaging both read them.
+
+## Building the app
+
+```sh
+mise run app       # build/Pallago.app, universal, ad-hoc signed: fine for local use
+mise run release   # Developer ID signed, checked, notarized and stapled
+```
+
+`release` needs, once per Mac:
+
+- a **Developer ID Application** certificate in the login keychain. Set
+  `PALLAGO_SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"`;
+- a notarytool keychain profile named `pallago-notary`. Create it with
+  `xcrun notarytool store-credentials pallago-notary`, run in your own terminal so the
+  credentials never land in a file or a log.
+
+The scripts under `packaging/` do the work:
+
+| Script | What it does |
+|---|---|
+| `build-runtime.sh` | Fuses the arm64 and x86_64 Python builds into `build/runtime`. It reruns only when the pins or the helper change |
+| `build-app.sh` | Assembles and signs the bundle |
+| `check-bundle.sh` | Runs the bundled helper on both architectures and re-verifies the signature |
+| `notarize.sh` | Submits, staples, and requires Gatekeeper to report `Notarized Developer ID` |
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `app/` | Swift package. `Pallago` is the SwiftUI app; `PallagoCore` holds the protocol client, session state and availability service |
+| `helper/` | The Python availability helper, its adapters, tests and dev setup |
+| `packaging/` | Runtime fusing, app assembly, signing, notarization |
+| `bridge/` | The RetroArch bridge for Archipelago's BizHawk clients, standalone for now |
+| `docs/` | Design docs, UI spec and mockups, implementation plans, screenshots |
+
+## CI
+
+GitHub Actions runs `mise run setup` and then `mise run test` on a self-hosted Apple Silicon
+runner for every pull request and every push to `main`. Because the repository is public, pull
+requests from outside contributors need a maintainer's approval before any workflow runs.
