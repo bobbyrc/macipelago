@@ -1,0 +1,315 @@
+"""Hosting helper: read player files, generate a game, hand it to archipelago.gg or serve it from this Mac.
+
+Usage (one command per run; every line on stdout is one JSON object, the last one says how it ended):
+
+  host.py inspect FILE...
+      {"event": "players", "players": [{"file", "name", "game"}], "problems": [{"file", "message"}]}
+  host.py generate --out DIR FILE...
+      {"event": "progress", "message"}*  then  {"event": "generated", "path": "DIR/AP_....zip"}
+  host.py upload ZIP [--site https://archipelago.gg]
+      {"event": "progress", "message"}*  then  {"event": "room", "url": ".../room/<id>", "address": "host:port"}
+  host.py serve ZIP [--host 127.0.0.1] [--port 38281] [--password P]
+      {"event": "serving", "port", "addresses": [LAN IPv4s]}, then runs until stdin closes or SIGTERM.
+
+Any command can end with {"event": "error", "message": plain words, "player": name or null}.
+Archipelago is imported lazily so that nothing it prints reaches the real stdout (see __main__).
+"""
+import argparse
+import http.cookiejar
+import json
+import logging
+import os
+import re
+import shutil
+import signal
+import socket
+import sys
+import threading
+import time
+import traceback
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from typing import Callable, TextIO
+
+import yaml
+
+Emit = Callable[[dict], None]
+
+
+class HostError(Exception):
+    def __init__(self, message: str, player: str | None = None):
+        super().__init__(message)
+        self.message, self.player = message, player
+
+
+# --- reading player files ---
+
+def read_players(path: str) -> list[tuple[str, str]]:
+    """(name, game) for each player in one file; raises HostError with plain words."""
+    label = os.path.basename(path)
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            docs = [d for d in yaml.safe_load_all(f) if d is not None]
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        raise HostError(f"{label} isn't a player file Pallago can read.")
+    if not docs:
+        raise HostError(f"{label} is empty.")
+    players = []
+    for doc in docs:
+        if not isinstance(doc, dict) or "name" not in doc or "game" not in doc:
+            raise HostError(f"{label} isn't a player file: it has no player name or game.")
+        game = doc["game"]
+        if isinstance(game, dict):  # weighted choice: the generator picks one; show it only when there is one
+            choices = [g for g, w in game.items() if w]
+            game = choices[0] if len(choices) == 1 else "Random game"
+        players.append((str(doc["name"]), str(game)))
+    return players
+
+
+def known_games() -> set[str]:
+    from worlds.AutoWorld import AutoWorldRegister
+    return set(AutoWorldRegister.world_types)
+
+
+def inspect(files: list[str], games: set[str]) -> dict:
+    players, problems = [], []
+    for path in files:
+        try:
+            found = read_players(path)
+            for name, game in found:
+                if game != "Random game" and game not in games:
+                    raise HostError(f"{os.path.basename(path)} is for {game}, a game Pallago doesn't have.", name)
+        except HostError as e:
+            problems.append({"file": path, "message": e.message})
+            continue
+        players += [{"file": path, "name": name, "game": game} for name, game in found]
+    return {"event": "players", "players": players, "problems": problems}
+
+
+# --- generating ---
+
+def generate(files: list[str], out: str, emit: Emit) -> str:
+    """Generates into out (made fresh) and returns the multiworld .zip path."""
+    names = []
+    for path in files:
+        names += [name for name, _ in read_players(path)]
+    for name in names:
+        if [n.lower() for n in names].count(name.lower()) > 1:
+            raise HostError(f"Two players are called {name}. Each player needs their own name.", name)
+    players_dir = os.path.join(out, "players")
+    os.makedirs(players_dir, exist_ok=True)
+    for i, path in enumerate(files):
+        shutil.copy(path, os.path.join(players_dir, f"{i:02d}-{os.path.basename(path)}"))
+    emit({"event": "progress", "message": "Creating the game…"})
+    import Generate
+    import Main
+    args = Generate.mystery_argparse([])  # defaults, then point it at our folders
+    args.player_files_path, args.outputpath = players_dir, out
+    args.weights_file_path, args.meta_file_path = "", ""
+    try:
+        erargs, seed = Generate.main(args)
+        Main.main(erargs, seed)
+    except Exception as e:
+        logging.error(traceback.format_exc())
+        text = "".join(traceback.format_exception_only(e)).strip()
+        player = next((n for n in names if re.search(rf"\b{re.escape(n)}\b", text)), None)
+        raise HostError(f"Couldn't create the game: {plain_error(text)}", player)
+    zips = [f for f in os.listdir(out) if f.startswith("AP_") and f.endswith(".zip")]
+    if not zips:
+        raise HostError("Couldn't create the game: the generator made no game file.")
+    return os.path.join(out, zips[0])
+
+
+def plain_error(text: str) -> str:
+    """The line of a generator error that says what is wrong, without exception names or log advice."""
+    skip = re.compile(r"^(\w+(\.\w+)*: )?(Encountered \d+ error|See logs|\d+\. File |Which caused|Please fix)")
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip() and not skip.match(ln.strip())]
+    line = lines[0] if lines else text.strip().splitlines()[-1]
+    return re.sub(r"^\w+(\.\w+)*(Error|Exception): ", "", line).strip("'\"")
+
+
+# --- archipelago.gg ---
+
+def _multipart(field: str, path: str) -> tuple[bytes, str]:
+    boundary = uuid.uuid4().hex
+    with open(path, "rb") as f:
+        data = f.read()
+    name = os.path.basename(path).replace('"', "")
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"{field}\"; filename=\"{name}\"\r\n"
+            f"Content-Type: application/zip\r\n\r\n").encode() + data + f"\r\n--{boundary}--\r\n".encode()
+    return body, f"multipart/form-data; boundary={boundary}"
+
+
+def _flash_message(html: str) -> str | None:
+    """The site reports upload problems as a flashed message on the same page."""
+    m = re.search(r'class="user-message"[^>]*>(.*?)</div>', html, re.S)
+    if not m:
+        return None
+    return re.sub(r"<[^>]+>", "", m.group(1)).strip() or None
+
+
+def upload(zip_path: str, site: str, emit: Emit, wait: float = 60, poll: float = 1,
+           sleep: Callable[[float], None] = time.sleep) -> dict:
+    """Uploads a generated game, opens a room for it, and waits for the room's port.
+
+    Mirrors what a person does in a browser: POST /uploads -> /seed/<id>, GET /new_room/<id> -> /room/<id>,
+    then /api/room_status/<id> until the site has started the room and assigned last_port.
+    """
+    site = site.rstrip("/")
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    opener.addheaders = [("User-Agent", "Pallago")]
+
+    def fetch(url: str, data: bytes | None = None, content_type: str | None = None):
+        req = urllib.request.Request(url, data=data)
+        if content_type:
+            req.add_header("Content-Type", content_type)
+        try:
+            with opener.open(req, timeout=120) as r:
+                return r.geturl(), r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            raise HostError(f"archipelago.gg answered with an error (HTTP {e.code}). Try again in a minute.")
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            raise HostError(f"Couldn't reach {urllib.parse.urlsplit(site).hostname}. Check your internet connection. ({e})")
+
+    emit({"event": "progress", "message": "Sending the game to archipelago.gg…"})
+    body, ctype = _multipart("file", zip_path)
+    url, html = fetch(site + "/uploads", body, ctype)
+    m = re.search(r"/seed/([A-Za-z0-9_-]+)$", urllib.parse.urlsplit(url).path)
+    if not m:
+        reason = _flash_message(html)
+        raise HostError("archipelago.gg didn't accept the game" + (f": {reason}" if reason else "."))
+    emit({"event": "progress", "message": "Opening a room…"})
+    url, _ = fetch(f"{site}/new_room/{m.group(1)}")
+    m = re.search(r"/room/([A-Za-z0-9_-]+)$", urllib.parse.urlsplit(url).path)
+    if not m:
+        raise HostError("archipelago.gg didn't open a room for the game.")
+    room = m.group(1)
+    emit({"event": "progress", "message": "Waiting for the room to start…"})
+    deadline = time.monotonic() + wait
+    while True:
+        try:  # the room exists now: a bad poll is worth another try, not the end
+            _, text = fetch(f"{site}/api/room_status/{room}")
+            port = json.loads(text).get("last_port")
+        except (HostError, ValueError, AttributeError):
+            port = None
+        if port and port > 0:
+            host = urllib.parse.urlsplit(site).hostname
+            return {"event": "room", "url": f"{site}/room/{room}", "address": f"{host}:{port}"}
+        if time.monotonic() >= deadline:
+            raise HostError(f"archipelago.gg made the room but it didn't start in time. Open {site}/room/{room} to start it.")
+        sleep(poll)
+
+
+# --- this Mac ---
+
+def lan_addresses() -> list[str]:
+    """This Mac's address on the local network; a UDP connect sends nothing, it only picks a route."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 9))
+            ip = s.getsockname()[0]
+        return [] if ip.startswith("127.") else [ip]
+    except OSError:
+        return []
+
+
+def free_port(host: str, preferred: int) -> int:
+    for port in (preferred, 0):
+        with socket.socket() as s:
+            try:
+                s.bind((host, port))
+            except OSError:
+                continue
+            return s.getsockname()[1]
+    raise HostError("No free network port to host on.")
+
+
+def serve(zip_path: str, host: str, port: int, password: str | None, emit: Emit, watch: TextIO) -> None:
+    """Runs Archipelago's server in this process until `watch` closes or SIGTERM arrives."""
+    import asyncio
+    import MultiServer
+    port = free_port(host, port)
+    sys.argv = ["MultiServer.py", zip_path, "--host", host, "--port", str(port)]
+    if password:
+        sys.argv += ["--password", password]
+    args = MultiServer.parse_args()
+    # The server's own console reads sys.stdin; it gets nothing, and the real stdin only signals stop.
+    sys.stdin = open(os.devnull)
+
+    def announce():
+        probe = "127.0.0.1" if host in ("0.0.0.0", "") else host
+        for _ in range(600):
+            try:
+                with socket.create_connection((probe, port), timeout=1):
+                    emit({"event": "serving", "port": port, "addresses": lan_addresses()})
+                    return
+            except OSError:
+                time.sleep(0.1)
+
+    def stop_when_closed():
+        watch.read()
+        os.kill(os.getpid(), signal.SIGTERM)  # the server's own handler saves and exits
+
+    threading.Thread(target=announce, daemon=True).start()
+    threading.Thread(target=stop_when_closed, daemon=True).start()
+    try:
+        asyncio.run(MultiServer.main(args))
+    except asyncio.CancelledError:
+        pass
+    except Exception as e:
+        raise HostError(f"Couldn't start the game on this Mac: {e}")
+
+
+def main(argv: list[str], out: TextIO, watch: TextIO) -> int:
+    def emit(obj: dict) -> None:
+        out.write(json.dumps(obj) + "\n")
+        out.flush()
+
+    parser = argparse.ArgumentParser(prog="host.py")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("inspect").add_argument("files", nargs="+")
+    g = sub.add_parser("generate")
+    g.add_argument("--out", required=True)
+    g.add_argument("files", nargs="+")
+    u = sub.add_parser("upload")
+    u.add_argument("zip")
+    u.add_argument("--site", default="https://archipelago.gg")
+    s = sub.add_parser("serve")
+    s.add_argument("zip")
+    s.add_argument("--host", default="127.0.0.1")  # the app passes 0.0.0.0 only for "On this Mac"
+    s.add_argument("--port", type=int, default=38281)
+    s.add_argument("--password")
+    args = parser.parse_args(argv)
+    try:
+        if args.cmd == "inspect":
+            emit(inspect(args.files, known_games()))
+        elif args.cmd == "generate":
+            emit({"event": "generated", "path": generate(args.files, args.out, emit)})
+        elif args.cmd == "upload":
+            emit(upload(args.zip, args.site, emit))
+        elif args.cmd == "serve":
+            serve(args.zip, args.host, args.port, args.password, emit, watch)
+        return 0
+    except HostError as e:
+        emit({"event": "error", "message": e.message, "player": e.player})
+        return 1
+    except Exception as e:
+        logging.error(traceback.format_exc())
+        emit({"event": "error", "message": f"Something went wrong: {e}", "player": None})
+        return 1
+
+
+if __name__ == "__main__":
+    # Keep fd 1 for the protocol only: C extensions and child processes write to fd 1 directly.
+    real_out = os.fdopen(os.dup(1), "w")
+    os.dup2(2, 1)
+    sys.stdout = sys.stderr
+    logging.basicConfig(stream=sys.stderr, level=logging.INFO)
+    if user_dir := os.environ.get("PALLAGO_AP_USER_DIR"):
+        # Archipelago caches these paths on first use, so set them before anything else reads them.
+        os.makedirs(user_dir + "/Players", exist_ok=True)
+        import Utils
+        Utils.user_path.cached_path = Utils.home_path.cached_path = user_dir
+    sys.exit(main(sys.argv[1:], real_out, sys.stdin))

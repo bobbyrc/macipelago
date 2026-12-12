@@ -1,0 +1,26 @@
+{
+ "tracker": "bN0sJcXVSvu6hW1o0sXQfg",
+ "players": [
+  [
+   "Ash",
+   "Pokemon Emerald"
+  ],
+  [
+   "Misty",
+   "Pokemon Emerald"
+  ]
+ ],
+ "last_activity": "Sat, 12 Dec 2026 18:00:00 GMT",
+ "timeout": 7200,
+ "downloads": [
+  {
+   "slot": 1,
+   "download": "/slot_file/x/1"
+  },
+  {
+   "slot": 2,
+   "download": "/slot_file/x/2"
+  }
+ ],
+ "last_port": 38281
+}
