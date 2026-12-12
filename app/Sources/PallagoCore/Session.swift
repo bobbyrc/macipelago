@@ -48,6 +48,7 @@ public struct SessionState: Equatable, Sendable {
   public var availability: Availability = .off("")
   public var needsSync = false                       // set when a ReceivedItems index leaves a gap
   fileprivate var itemsLoaded = false                // true once a ReceivedItems list has arrived; later console items count as activity
+  fileprivate var justConnected = false              // the server sends the item list right after Connected, and only if there are items
   fileprivate var nextActivityID = 0                 // keeps activity ids unique after the cap trims entries
 
   public var regions: [Region] {
@@ -73,6 +74,10 @@ public struct SessionState: Equatable, Sendable {
 }
 
 public func apply(_ packet: ServerPacket, to state: inout SessionState, now: Date) {
+  if state.justConnected {
+    state.justConnected = false
+    if case .receivedItems = packet {} else { state.itemsLoaded = true }   // no list followed: the slot has no items yet
+  }
   switch packet {
   case .roomInfo:
     break
@@ -92,6 +97,7 @@ public func apply(_ packet: ServerPacket, to state: inout SessionState, now: Dat
     state.checked = Set(checked)
     state.allLocations = Set(missing).union(checked)
     state.status = .connected
+    state.justConnected = true
 
   case .roomUpdate(let checked):
     state.checked.formUnion(checked ?? [])

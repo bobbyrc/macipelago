@@ -89,6 +89,13 @@ private let found = NetworkItem(item: 5, location: 10, player: 2, flags: 0)
   apply(.receivedItems(index: 0, items: [found, console]), to: &state, now: now)
   #expect(state.activity.isEmpty)
 }
+// A slot with no items gets no list after Connected, so the first /send is activity too.
+@Test func firstConsoleItemOnEmptySlotIsActivity() {
+  var state = makeBase()
+  apply(.printJSON(type: "Join", data: [], receiving: nil, item: nil), to: &state, now: now)
+  apply(.receivedItems(index: 0, items: [console]), to: &state, now: now)
+  #expect(state.activity.map(\.kind) == [.received])
+}
 @Test func consoleItemAfterLoadIsReceivedFromServer() {
   var state = makeBase()
   apply(.receivedItems(index: 0, items: [found]), to: &state, now: now)
