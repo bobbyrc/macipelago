@@ -218,12 +218,12 @@ struct HostView: View {
         }
         if case .refused(let message) = client.status { note(message, .hint) }
       }
-      .onAppear { if me.isEmpty { me = host.players.first?.name ?? "" } }
+      .onAppear { if !host.players.contains(where: { $0.name == me }) { me = host.players.first?.name ?? "" } }
       HStack(spacing: 16) {
         if game.onThisMac {
           Button("Stop game") { host.stop() }.buttonStyle(.plain).font(.system(size: 13)).foregroundStyle(c(.hint))
         }
-        Button("Host another game") { host.reset(); copied = false }
+        Button("Host another game") { host.reset(); copied = false; me = "" }
           .buttonStyle(.plain).font(.system(size: 13)).foregroundStyle(c(.muted))
       }
     }
@@ -259,17 +259,10 @@ struct HostView: View {
   }
 
   private func primaryButton(_ title: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      Text(title)
-        .font(.system(size: 13, weight: .semibold))
-        .foregroundStyle(c(.onAccent))
-        .padding(.horizontal, 18).padding(.vertical, 6)
-        .background(c(scheme == .dark ? .accent : .accentText), in: Capsule())
-        .opacity(enabled ? 1 : 0.45)
-    }
-    .buttonStyle(.plain)
-    .disabled(!enabled)
-    .keyboardShortcut(.defaultAction)
+    Button(title, action: action)
+      .buttonStyle(AccentButtonStyle(enabled: enabled))
+      .disabled(!enabled)
+      .keyboardShortcut(.defaultAction)
   }
 
   private var playerFileTypes: [UTType] {

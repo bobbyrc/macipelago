@@ -8,7 +8,7 @@ Usage (one command per run; every line on stdout is one JSON object, the last on
       {"event": "progress", "message"}*  then  {"event": "generated", "path": "DIR/AP_....zip"}
   host.py upload ZIP [--site https://archipelago.gg]
       {"event": "progress", "message"}*  then  {"event": "room", "url": ".../room/<id>", "address": "host:port"}
-  host.py serve ZIP [--host 0.0.0.0] [--port 38281] [--password P]
+  host.py serve ZIP [--host 127.0.0.1] [--port 38281] [--password P]
       {"event": "serving", "port", "addresses": [LAN IPv4s]}, then runs until stdin closes or SIGTERM.
 
 Any command can end with {"event": "error", "message": plain words, "player": name or null}.
@@ -168,6 +168,8 @@ def upload(zip_path: str, site: str, emit: Emit, wait: float = 60, poll: float =
         try:
             with opener.open(req, timeout=120) as r:
                 return r.geturl(), r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            raise HostError(f"archipelago.gg answered with an error (HTTP {e.code}). Try again in a minute.")
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             raise HostError(f"Couldn't reach {urllib.parse.urlsplit(site).hostname}. Check your internet connection. ({e})")
 
@@ -187,16 +189,16 @@ def upload(zip_path: str, site: str, emit: Emit, wait: float = 60, poll: float =
     emit({"event": "progress", "message": "Waiting for the room to start…"})
     deadline = time.monotonic() + wait
     while True:
-        _, text = fetch(f"{site}/api/room_status/{room}")
-        try:
+        try:  # the room exists now: a bad poll is worth another try, not the end
+            _, text = fetch(f"{site}/api/room_status/{room}")
             port = json.loads(text).get("last_port")
-        except (ValueError, AttributeError):
+        except (HostError, ValueError, AttributeError):
             port = None
         if port and port > 0:
             host = urllib.parse.urlsplit(site).hostname
             return {"event": "room", "url": f"{site}/room/{room}", "address": f"{host}:{port}"}
         if time.monotonic() >= deadline:
-            raise HostError("archipelago.gg made the room but it didn't start in time. Open the room page to start it.")
+            raise HostError(f"archipelago.gg made the room but it didn't start in time. Open {site}/room/{room} to start it.")
         sleep(poll)
 
 
@@ -276,7 +278,7 @@ def main(argv: list[str], out: TextIO, watch: TextIO) -> int:
     u.add_argument("--site", default="https://archipelago.gg")
     s = sub.add_parser("serve")
     s.add_argument("zip")
-    s.add_argument("--host", default="0.0.0.0")
+    s.add_argument("--host", default="127.0.0.1")  # the app passes 0.0.0.0 only for "On this Mac"
     s.add_argument("--port", type=int, default=38281)
     s.add_argument("--password")
     args = parser.parse_args(argv)

@@ -94,8 +94,8 @@ def fixture(name: str) -> bytes:
 class FakeSite(http.server.ThreadingHTTPServer):
     """archipelago.gg's upload flow, answered from recorded fixtures."""
 
-    def __init__(self, accept: bool = True, starting_polls: int = 1):
-        self.accept, self.starting_polls = accept, starting_polls
+    def __init__(self, accept: bool = True, starting_polls: int = 1, failing_polls: int = 0):
+        self.accept, self.starting_polls, self.failing_polls = accept, starting_polls, failing_polls
         self.requests: list[tuple[str, str, str | None]] = []  # method, path, cookie
         self.upload: bytes = b""
         super().__init__(("127.0.0.1", 0), Handler)
@@ -125,7 +125,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         self.server.requests.append(("POST", self.path, self.headers.get("Cookie")))
         self.server.upload = self.rfile.read(int(self.headers["Content-Length"]))
-        if self.path == "/uploads" and self.server.accept:
+        if self.path != "/uploads":
+            self.reply(404)
+        elif self.server.accept:
             self.reply(302, location="/seed/SeedId1")
         else:
             self.reply(200, fixture("uploads-rejected.html"))
@@ -138,6 +140,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.reply(302, location="/room/RoomId1")
         elif self.path == "/room/RoomId1":
             self.reply(200, b"<html>room</html>")
+        elif self.path == "/api/room_status/RoomId1" and self.server.failing_polls > 0:
+            self.server.failing_polls -= 1
+            self.reply(502)
         elif self.path == "/api/room_status/RoomId1":
             starting = self.server.starting_polls > 0
             self.server.starting_polls -= 1
@@ -173,6 +178,17 @@ class UploadTests(unittest.TestCase):
         new_room = next(r for r in site.requests if r[1] == "/new_room/SeedId1")
         self.assertEqual(new_room[2], "session=abc")  # the room is owned by the session that uploaded
         self.assertTrue(all(e["event"] == "progress" for e in self.events))
+
+    def test_a_failed_poll_is_retried(self):
+        site = self.site(starting_polls=0, failing_polls=2)
+        room = host.upload(self.zip, site.url, self.events.append, sleep=lambda _: None)
+        self.assertEqual(room["address"], "127.0.0.1:38281")
+
+    def test_server_error_is_not_called_a_connection_problem(self):
+        site = self.site()
+        with self.assertRaises(host.HostError) as caught:
+            host.upload(self.zip, site.url + "/missing", self.events.append, sleep=lambda _: None)
+        self.assertIn("HTTP 404", caught.exception.message)
 
     def test_rejected_upload_says_why(self):
         site = self.site(accept=False)
