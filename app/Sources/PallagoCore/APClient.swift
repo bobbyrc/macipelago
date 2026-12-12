@@ -31,6 +31,7 @@ public func normalizeAddress(_ input: String) -> [URL] {
   private enum End { case refused, dropped, stopped }
 
   private let store: SessionStore
+  public var status: ConnectionStatus { store.state.status }
   private let connectTransport: @Sendable (URL) async throws -> Transport
   private let sleep: @Sendable (Duration) async -> Void
   private var current: Transport?

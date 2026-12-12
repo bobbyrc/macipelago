@@ -53,14 +53,22 @@ struct PallagoApp: App {
     WindowGroup {
       RootView(store: store, client: client)
         .preferredColorScheme(forcedScheme)
+        .handlesExternalEvents(preferring: ["*"], allowing: ["*"])  // a patch opened from Finder goes to this window
     }
     .windowStyle(.hiddenTitleBar)
+    .handlesExternalEvents(matching: ["*"])
   }
+}
+
+/// A screen opened from Home. Each one calls its `onDone` to come back.
+enum Destination: Equatable {
+  case join(RecentRoom?), playerFile, host, play(URL)
 }
 
 struct RootView: View {
   let store: SessionStore
   let client: APClient
+  @State private var destination: Destination?
   @Environment(\.colorScheme) private var scheme
 
   private func c(_ t: Token) -> Color { Theme.color(t, scheme) }
@@ -79,8 +87,16 @@ struct RootView: View {
         .frame(height: 38)
         .background(c(.titleBar))
       c(.separator).frame(height: 1)
-      switch state.status {
-      case .connected, .reconnecting:
+      // An open destination first; otherwise the tracker while in a room, and Home the rest of the time.
+      if let destination {
+        let back = { self.destination = nil }
+        switch destination {
+        case .join(let resume): JoinView(store: store, client: client, resume: resume, onDone: back)
+        case .playerFile: PlayerFileView(onDone: back)
+        case .host: HostView(client: client, onDone: back)
+        case .play(let patch): PlayView(patch: patch, client: client, onDone: back)
+        }
+      } else if showRoom {
         HStack(spacing: 0) {
           SidebarView(game: state.game, slotName: state.slotName, status: state.status, done: done, total: total, disconnect: { client.disconnect() })
           c(.separator).frame(width: 1)
@@ -88,14 +104,19 @@ struct RootView: View {
           c(.separator).frame(width: 1)
           ActivityView(activity: state.activity)
         }
-      default:
-        ConnectView(status: state.status, client: client)
+      } else {
+        HomeView(
+          onPatch: { destination = .play($0) },
+          onJoin: { destination = .join($0) },
+          onPlayerFile: { destination = .playerFile },
+          onHost: { destination = .host })
       }
     }
     .background(c(.window))
     .tint(c(.accent))
     .frame(minWidth: 860, minHeight: 560)
     .ignoresSafeArea()
+    .onOpenURL { url in if isPatchFile(url) { destination = .play(url) } }
   }
 }
 
