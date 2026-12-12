@@ -48,7 +48,9 @@ archs="$(lipo -archs "$RT"/Archipelago/_speedups*.so)"
 echo "_speedups slices: $archs"
 case "$archs" in *arm64*x86_64*|*x86_64*arm64*) ;; *) echo "_speedups is not universal2" >&2; exit 1;; esac
 
-cp helper/availability_helper.py helper/adapters.py "$RT/helper/"
+for f in helper/*.py; do   # every helper script; tests stay out of the bundle
+  case "${f##*/}" in test_*) ;; *) cp "$f" "$RT/helper/" ;; esac
+done
 
 "$RT/python/bin/python3.13" -m compileall -q -j0 --invalidation-mode unchecked-hash "$RT/python" "$RT/Archipelago" "$RT/helper"
 

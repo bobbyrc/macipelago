@@ -1,0 +1,171 @@
+"""One-shot catalog of the bundled Archipelago: its games, a game's options, and player settings files.
+
+Run from the Archipelago directory (or with it on PYTHONPATH). Each command prints exactly one JSON line on stdout:
+
+  catalog.py games
+      -> {"version": "0.6.9", "games": ["A Link to the Past", ...]}
+  catalog.py options <game>
+      -> {"game": "...", "groups": [{"name": "Game Options", "collapsed": false, "options": [OPTION, ...]}, ...]}
+      OPTION = {"key", "name", "description", "type", "default", ...}, where type is one of
+        "toggle" (default: bool), "choice" ("choices": [{"value", "label"}], default: a value),
+        "range" ("min", "max", "named": [{"label", "value"}] for values with a name, default: int, or a string
+          such as "random" that is then also listed in "named"),
+        "text" ("choices" may suggest values; default: string).
+      Only options Archipelago shows on its simple options page are listed; the rest keep their defaults.
+  catalog.py write   (stdin: {"game": "...", "name": "...", "options": {"key": value, ...}})
+      -> {"yaml": "<file text>"}, after Archipelago's own generator has loaded the file.
+Problems the user can fix reply {"error": "<plain sentence>"}; a crash exits non-zero with a traceback on stderr.
+"""
+import json
+import os
+import sys
+import tempfile
+import traceback
+from inspect import cleandoc
+
+import yaml
+
+NAME_LIMIT = 16  # Archipelago cuts longer names to this length when it generates
+
+
+def load_worlds():
+    from worlds.AutoWorld import AutoWorldRegister
+    return AutoWorldRegister.world_types
+
+
+def list_games() -> dict:
+    from Utils import __version__
+    names = sorted((n for n, w in load_worlds().items() if not w.hidden), key=str.casefold)
+    return {"version": __version__, "games": names}
+
+
+def describe(key: str, option) -> dict | None:
+    import Options
+
+    def choices(lookup: dict) -> list[dict]:
+        return [{"value": name, "label": option.get_option_name(i)} for i, name in lookup.items()]
+
+    doc = cleandoc(option.__doc__) if option.__doc__ else ""
+    out = {"key": key, "name": getattr(option, "display_name", key), "description": doc}
+    default = option.default
+    if issubclass(option, Options.Toggle):
+        out.update(type="toggle", default=bool(default))
+    elif issubclass(option, Options.TextChoice):
+        out.update(type="text", choices=choices(option.name_lookup),
+                   default=option.name_lookup.get(default, default) if isinstance(default, int) else str(default))
+    elif issubclass(option, Options.Choice):
+        listed = choices(option.name_lookup)
+        default = option.name_lookup.get(default, default)
+        if all(c["value"] != default for c in listed):  # e.g. "random", which the yaml accepts but isn't an option
+            listed.insert(0, {"value": default, "label": str(default).replace("_", " ").title()})
+        out.update(type="choice", choices=listed, default=default)
+    elif issubclass(option, Options.Range):
+        named = getattr(option, "special_range_names", {})
+        listed = [{"label": n.replace("_", " ").title(), "value": v} for n, v in named.items()]
+        if not isinstance(default, int):  # e.g. "random"
+            listed.insert(0, {"label": str(default).replace("_", " ").title(), "value": default})
+        out.update(type="range", min=option.range_start, max=option.range_end, named=listed, default=default)
+    elif issubclass(option, Options.FreeText):
+        out.update(type="text", choices=[], default=str(default))
+    else:
+        return None  # lists, sets and dicts: no simple control, so the default stands
+    return out
+
+
+def game_options(game: str) -> dict:
+    from Options import Visibility, get_option_groups
+    world = load_worlds().get(game)
+    if world is None:
+        return {"error": f"This copy of Archipelago doesn't include {game}."}
+    collapsed = {g.name: g.start_collapsed for g in world.web.option_groups}
+    groups = []
+    for name, options in get_option_groups(world, Visibility.simple_ui).items():
+        described = [d for k, o in options.items() if (d := describe(k, o)) is not None]
+        if described:
+            groups.append({"name": name, "collapsed": collapsed.get(name, False), "options": described})
+    return {"game": game, "groups": groups}
+
+
+def name_problem(name: str) -> str | None:
+    """Archipelago's own name rules (Generate.handle_name), said plainly. None means the name is fine."""
+    if not name.strip():
+        return "Choose a player name."
+    if name != name.strip():
+        return "A player name can't start or end with a space."
+    if len(name) > NAME_LIMIT:
+        return f"A player name can be at most {NAME_LIMIT} characters."
+    if name == "Archipelago":
+        return "“Archipelago” is reserved. Choose another player name."
+    if any(c in name for c in "{}%"):
+        return "A player name can't contain { } or %."
+    return None
+
+
+def write(request: dict) -> dict:
+    from Utils import __version__
+    game, name, values = request["game"], request["name"], request.get("options", {})
+    if problem := name_problem(name):
+        return {"error": problem}
+    world = load_worlds().get(game)
+    if world is None:
+        return {"error": f"This copy of Archipelago doesn't include {game}."}
+    requires: dict = {"version": __version__}
+    if (world_version := world.world_version.as_simple_string()) != "0.0.0":
+        requires["game"] = {game: world_version}
+    data = {"name": name, "description": f"{game} settings for {name}, made with Pallago",
+            "game": game, "requires": requires, game: values}
+    text = ("# Archipelago player settings. Send this file to whoever is hosting the game.\n"
+            + yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
+    if problem := validate(text):
+        return {"error": problem}
+    return {"yaml": text}
+
+
+def validate(text: str) -> str | None:
+    """Loads the file the way Generate.py does. Returns a plain sentence when it's rejected."""
+    import Generate
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "player.yaml")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        try:
+            for weights in Generate.read_weights_yamls(path):
+                Generate.roll_settings(weights)
+        except Exception as e:
+            causes = []
+            while e is not None:
+                causes.append(str(e))
+                e = e.__cause__ or e.__context__
+            return "Archipelago rejected these settings: " + " ".join(c for c in causes if c)
+    return None
+
+
+def run(argv: list[str], stdin) -> dict:
+    if argv[:1] == ["games"]:
+        return list_games()
+    if argv[:1] == ["options"] and len(argv) == 2:
+        return game_options(argv[1])
+    if argv[:1] == ["write"]:
+        return write(json.load(stdin))
+    raise SystemExit("usage: catalog.py games | options <game> | write < request.json")
+
+
+if __name__ == "__main__":
+    # Keep fd 1 for the reply only: Archipelago and C extensions print to fd 1 directly.
+    out = os.fdopen(os.dup(1), "w")
+    os.dup2(2, 1)
+    sys.stdout = sys.stderr
+    if user_dir := os.environ.get("PALLAGO_AP_USER_DIR"):
+        # Archipelago caches these paths on first use, so set them before anything else reads them.
+        os.makedirs(user_dir + "/Players", exist_ok=True)
+        import Utils
+        Utils.user_path.cached_path = Utils.home_path.cached_path = user_dir
+    try:
+        reply = run(sys.argv[1:], sys.stdin)
+    except SystemExit:
+        raise
+    except Exception:
+        traceback.print_exc()
+        sys.exit(1)
+    out.write(json.dumps(reply) + "\n")
+    out.flush()
