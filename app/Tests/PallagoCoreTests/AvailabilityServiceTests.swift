@@ -221,7 +221,21 @@ final class FakeChannel: HelperChannel, @unchecked Sendable {
   await eventually { sleeper.pending == 0 }
   try? await Task.sleep(for: .milliseconds(50))
   #expect(store.state.availability == .off(AvailabilityNote.forReason("no_adapter")))
-  #expect(!fake.isStopped)
+}
+
+@Test @MainActor func itemsAfterUnavailableAreNotSentAndNoteSurvives() async {
+  let fake = FakeChannel(), sleeper = ManualSleeper()
+  let store = connectedStore()
+  let service = AvailabilityService(store: store, launch: Launcher([fake]).launch, sleep: sleeper.sleep)
+  service.sessionChanged()
+  fake.push(#"{"event":"unavailable","reason":"no_adapter"}"#)
+  await eventually { store.state.availability == .off(AvailabilityNote.forReason("no_adapter")) }
+  store.state.items.append(ReceivedItem(id: 0, name: "Rare Candy", from: "Mara", network: NetworkItem(item: 5, location: 10, player: 2, flags: 0)))
+  service.sessionChanged()
+  sleeper.fire()
+  try? await Task.sleep(for: .milliseconds(50))
+  #expect(store.state.availability == .off(AvailabilityNote.forReason("no_adapter")))
+  #expect(fake.commands == ["start", "items"])
 }
 
 @Test @MainActor func oldChannelDeadlineIgnoredAfterReconnect() async {

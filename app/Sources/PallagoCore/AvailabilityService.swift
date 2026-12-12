@@ -124,8 +124,8 @@ public final class HelperProcess: HelperChannel, @unchecked Sendable {
   private let sleep: @Sendable (Duration) async throws -> Void
 
   public init(store: SessionStore, launch: @escaping @MainActor () throws -> HelperChannel?,
-                  replyDeadline: Duration = .seconds(30),
-                  sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
+              replyDeadline: Duration = .seconds(30),
+              sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
     self.store = store
     self.launch = launch
     self.replyDeadline = replyDeadline
@@ -214,6 +214,8 @@ public final class HelperProcess: HelperChannel, @unchecked Sendable {
     case .unavailable: awaiting = 0
     }
     apply(event, to: &store.state)
+    // The helper ignores every later request after "unavailable"; stop it (key stays: no relaunch until it changes).
+    if case .unavailable = event { retire() }
   }
 
   private func ended(token mine: Int) {

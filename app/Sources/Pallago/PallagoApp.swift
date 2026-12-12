@@ -153,6 +153,8 @@ private func makeAvailabilityService(_ store: SessionStore) -> AvailabilityServi
     let userDirectory = archipelagoUserDirectory()
     guard let resources = Bundle.main.resourceURL,
           let bundled = HelperConfig.bundled(resources: resources, userDirectory: userDirectory) else {
+      // Inside an .app a missing bundled helper means a broken bundle: show the missing-helper note, not the dev checkout.
+      guard Bundle.main.bundleURL.pathExtension != "app" else { return nil }
       return try HelperConfig.development().map(HelperProcess.launch)
     }
     try FileManager.default.createDirectory(at: userDirectory, withIntermediateDirectories: true)
