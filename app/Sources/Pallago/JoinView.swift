@@ -170,13 +170,17 @@ struct JoinView: View {
         return
       }
     }
-    if thenJoin { join() }
+    guard thenJoin, !Task.isCancelled else { return }   // the player may have left for Home meanwhile
+    if canJoin { join() } else { error = "Your saved name isn't in this room any more. Pick your name, then press Join." }
   }
 
   private func join() {
     guard canJoin, case .name(let address, _) = step else { return }
     error = ""
-    joinedTarget = target.trimmingCharacters(in: .whitespacesAndNewlines)
+    switch parseJoinTarget(target) {   // one Recent entry per room however the link was typed
+    case .link(let link): joinedTarget = link.canonical
+    default: joinedTarget = target.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
     let (n, p) = (trimmedName, password)
     Task { await client.connect(address: address, slotName: n, password: p.isEmpty ? nil : p) }
   }

@@ -33,6 +33,7 @@ private let api = "https://archipelago.gg/api/room_status/C-aK65llSou1nJY0ARN9Jw
     #expect(l.host == "archipelago.gg")
     #expect(l.id == "C-aK65llSou1nJY0ARN9Jw")
     #expect(l.statusURL.absoluteString == api)
+    #expect(l.canonical == page)   // one Recent entry however the link was typed
   }
 }
 
@@ -66,10 +67,12 @@ private let api = "https://archipelago.gg/api/room_status/C-aK65llSou1nJY0ARN9Jw
 
 @Test func fetchRoomErrors() async {
   let notStarted = recordedStatus.replacingOccurrences(of: "56641", with: "0")
+  let failed = recordedStatus.replacingOccurrences(of: "56641", with: "-1")
   let cases: [([String: Result<(Int, String), URLError>], JoinError)] = [
     ([:], .notFound),
     ([page: .failure(URLError(.notConnectedToInternet))], .offline),
     ([page: .success((200, "")), api: .success((200, notStarted))], .starting),
+    ([page: .success((200, "")), api: .success((200, failed))], .failedToStart),
     ([page: .success((200, "")), api: .success((200, "<html>"))], .unexpected),
     ([page: .success((200, "")), api: .success((500, ""))], .unexpected),
   ]
@@ -88,6 +91,9 @@ private let api = "https://archipelago.gg/api/room_status/C-aK65llSou1nJY0ARN9Jw
   #expect(isPatchFile(URL(fileURLWithPath: "/tmp/x.APLTTP")))
   #expect(!isPatchFile(URL(fileURLWithPath: "/tmp/pokemon_emerald.apworld")))
   #expect(!isPatchFile(URL(fileURLWithPath: "/tmp/notes.txt")))
+  #expect(!isPatchFile(URL(fileURLWithPath: "/Applications/Safari.app")))
+  #expect(!isPatchFile(URL(fileURLWithPath: "/tmp/game.apk")))
+  #expect(isPatchFile(URL(fileURLWithPath: "/tmp/x.apsm")))
   #expect(!isPatchFile(URL(string: "https://example.com/x.apemerald")!))
 }
 

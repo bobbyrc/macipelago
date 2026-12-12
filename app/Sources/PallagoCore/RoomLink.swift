@@ -6,6 +6,15 @@ public struct RoomLink: Equatable, Sendable {
   public let host: String   // the game server runs on the same host as the web page
   public let id: String
 
+  /// The page without query or trailing slash, so one room is remembered once however its link was typed.
+  public var canonical: String {
+    var parts = URLComponents(url: page, resolvingAgainstBaseURL: false)!
+    parts.path = "/room/\(id)"
+    parts.query = nil
+    parts.fragment = nil
+    return parts.string!
+  }
+
   /// The web host's read-only status endpoint: player list and the room's current port.
   public var statusURL: URL {
     var parts = URLComponents(url: page, resolvingAgainstBaseURL: false)!
@@ -59,13 +68,14 @@ public struct RoomStatus: Decodable, Equatable, Sendable {
 }
 
 public enum JoinError: Error, Equatable, Sendable {
-  case notFound, offline, starting, unexpected
+  case notFound, offline, starting, failedToStart, unexpected
 
   public var message: String {
     switch self {
     case .notFound: "That room doesn't exist. Check the link with your host; old rooms are deleted after a while."
     case .offline: "Couldn't reach the website. Check your internet connection and try again."
     case .starting: "The room is waking up. Try again in a few seconds."
+    case .failedToStart: "The room couldn't start on the website. Ask your host to open the room page and check it."
     case .unexpected: "The website sent something unexpected. Try again, or ask your host for the room address."
     }
   }
@@ -80,6 +90,7 @@ public func fetchRoom(
   _ = try await get(link.page, fetch)
   let data = try await get(link.statusURL, fetch)
   guard let status = try? JSONDecoder().decode(RoomStatus.self, from: data) else { throw .unexpected }
+  guard status.port != -1 else { throw .failedToStart }
   guard status.port > 0 else { throw .starting }
   return ("\(link.host):\(status.port)", status.players)
 }
@@ -96,10 +107,11 @@ private func get(_ url: URL, _ fetch: Fetch) async throws(JoinError) -> Data {
   }
 }
 
-/// A patch file from the host, such as `.apemerald` or `.aplttp`. `.apworld` is a game add-on, not a patch.
+/// A patch file from the host, such as `.apemerald` or `.aplttp`: every Archipelago patch ending is ".ap" plus
+/// two or more letters, which leaves out `.app` and `.apk`. `.apworld` is a game add-on, not a patch.
 public func isPatchFile(_ url: URL) -> Bool {
   let ext = url.pathExtension.lowercased()
-  return url.isFileURL && ext.hasPrefix("ap") && ext != "apworld"
+  return url.isFileURL && ext.hasPrefix("ap") && ext.count >= 4 && ext != "apworld"
 }
 
 /// A room the player joined before, newest first on Home.
