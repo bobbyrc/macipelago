@@ -9,7 +9,13 @@ IDENTITY="${PALLAGO_SIGN_IDENTITY:--}"
 APP="$ROOT/build/Pallago.app"
 
 C=build/runtime/.complete
-if [ ! -f $C ] || [ helper/pins.env -nt $C ] || [ packaging/build-runtime.sh -nt $C ]; then packaging/build-runtime.sh; fi
+rebuild=0
+[ -f "$C" ] || rebuild=1
+for f in helper/pins.env helper/setup-dev.sh helper/availability_helper.py helper/adapters.py \
+         packaging/build-runtime.sh packaging/fuse.py; do
+  [ "$f" -nt "$C" ] && rebuild=1
+done
+[ "$rebuild" = 1 ] && packaging/build-runtime.sh
 ARCHS=(--arch arm64 --arch x86_64)
 (cd app && swift build -c release "${ARCHS[@]}")
 BIN="$(cd app && swift build -c release "${ARCHS[@]}" --show-bin-path 2>/dev/null)/Pallago"

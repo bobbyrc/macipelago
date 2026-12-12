@@ -14,9 +14,10 @@ echo "$out"
 if ! grep -q 'status: Accepted' <<<"$out"; then
   id="$(awk '/^ *id:/{print $2; exit}' <<<"$out")"
   [ -n "$id" ] && xcrun notarytool log "$id" --keychain-profile pallago-notary
-  echo "notarize: rejected" >&2
+  echo "notarize: not accepted" >&2
   exit 1
 fi
 xcrun stapler staple "$APP"
 ditto -c -k --keepParent "$APP" "$ZIP"
-spctl -a -t exec -vv "$APP" 2>&1 | tee /dev/stderr | grep -q 'source=Notarized Developer ID'
+out="$(spctl -a -t exec -vv "$APP" 2>&1)"; echo "$out"
+grep -q 'source=Notarized Developer ID' <<<"$out"
