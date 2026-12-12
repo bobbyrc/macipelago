@@ -1,7 +1,7 @@
 # pallago
 ## Development
 
-`mise.toml` wraps the commands below (`mise tasks` lists them): `mise run setup` once, then `test`, `run`, `demo [light|dark]`, `probe <address> <player>`, `room [player]` (hosts a fresh Pokemon Emerald seed on 127.0.0.1:38281; type `/send <player> <item>` in its console), `app` and `release`.
+`mise.toml` wraps the commands below (`mise tasks` lists them): `mise run setup` once, then `dev [player]` (the app from source plus a fresh local Emerald room, connect form pre-filled; type `/send <player> <item>` in the terminal, `/exit` stops both), `test`, `run`, `demo [light|dark]`, `probe <address> <player>`, `room [player]` (hosts a fresh Pokemon Emerald seed on 127.0.0.1:38281; type `/send <player> <item>` in its console), `app` and `release`.
 
 - Build and test the app: `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`, then `cd app && swift build` / `swift test`. The Xcode toolchain is required; the Command Line Tools lack SwiftUI's macro plugin.
 - Availability needs the Python helper environment: run `helper/setup-dev.sh` once (clones Archipelago and Universal Tracker into `helper/.dev`, which is not committed). Python tests: `helper/test.sh`.

@@ -50,8 +50,25 @@ arg "<player>"
 '''
 run = 'swift run Pallago --probe {{usage.address}} {{usage.player}}'
 
+[tasks.dev]
+description = "Run the app from source with a fresh Emerald room, connect form pre-filled; type /send <player> <item> here"
+raw = true   # the room's console needs this terminal's stdin
+usage = 'arg "[player]" default="Bridge"'
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+(cd app && swift build)
+defaults write Pallago lastAddress 127.0.0.1:38281
+defaults write Pallago lastSlot "{{usage.player}}"
+"$(cd app && swift build --show-bin-path)/Pallago" &
+APP=$!
+trap 'kill $APP 2>/dev/null || true' EXIT
+mise run room "{{usage.player}}"
+'''
+
 [tasks.room]
 description = "Generate a fresh Pokemon Emerald seed and host it on 127.0.0.1:38281; type /send <player> <item> in the console"
+raw = true
 usage = 'arg "[player]" default="Bridge"'
 run = '''
 #!/usr/bin/env bash
