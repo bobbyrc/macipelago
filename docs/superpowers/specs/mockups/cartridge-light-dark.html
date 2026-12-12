@@ -1,0 +1,119 @@
+<style>
+.vx{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;color:var(--tx);font-size:13px;line-height:1.35;background:var(--bg);
+  border-radius:12px;border:1px solid var(--edge);box-shadow:0 18px 50px rgba(0,0,0,.28);overflow:hidden;text-align:left}
+.vx *{box-sizing:border-box}
+.vx-bar{height:40px;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--bar);color:var(--mut);font-size:12px}
+.vx-dot{width:12px;height:12px;border-radius:50%}
+.vx-btn{border:1px solid var(--line);border-radius:7px;padding:3px 10px;color:var(--tx);background:var(--panel);font-size:12px}
+.vx-row{display:flex}.vx-col{display:flex;flex-direction:column}
+.vx-side{width:196px;background:var(--side);border-right:1px solid var(--line);padding:14px 10px;gap:2px}
+.vx-game{display:flex;gap:10px;align-items:center;padding:2px 8px 14px}
+.vx-art{width:34px;height:34px;border-radius:var(--r);background:var(--art);flex:none}
+.vx-nav{padding:7px 10px;border-radius:var(--r);color:var(--tx);opacity:.82;display:flex;justify-content:space-between}
+.vx-nav.on{background:var(--sel);opacity:1;font-weight:600;color:var(--seltx)}
+.vx-mut{font-size:11px;color:var(--mut);font-weight:400}
+.vx-pill{font-size:11px;padding:2px 9px;border-radius:99px;background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acctx);white-space:nowrap;font-weight:500}
+.vx-pill.lock{background:color-mix(in srgb,var(--mut) 16%,transparent);color:var(--mut)}
+.vx-pill.hint{background:color-mix(in srgb,var(--hint) 16%,transparent);color:var(--hint)}
+.vx-prog{height:var(--ph);border-radius:9px;background:var(--track);overflow:hidden;flex:1}
+.vx-prog i{display:block;height:100%;background:var(--fill);border-radius:9px}
+.vx-h{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:0 0 8px}
+.vx-reg{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--line)}
+.vx-reg b{font-weight:600;width:150px;font-family:var(--hf)}
+.vx-loc{display:flex;align-items:center;gap:10px;padding:7px 16px 7px 36px}
+.vx-ck{width:15px;height:15px;border-radius:50%;border:1.5px solid var(--mut);flex:none;opacity:.7}
+.vx-ck.d{background:var(--acc);border-color:var(--acc);opacity:1}
+.vx-done{color:var(--mut);text-decoration:line-through}
+.vx-feed{font-size:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.vx-feed small{display:block;color:var(--mut);margin-top:2px}
+.vx-seg{display:inline-flex;background:var(--track);border-radius:8px;padding:2px;font-size:12px}
+.vx-seg span{padding:4px 12px;border-radius:6px;color:var(--mut)}.vx-seg .on{background:var(--panel);color:var(--tx);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.vx-status{border:1px solid var(--line);background:var(--panel);border-radius:var(--r);font-size:12px;padding:10px}
+
+.t-cart{--bg:#fbf7ef;--bar:#f3ecdf;--panel:#ffffff;--side:#1f3a34;--line:#e6dccb;--edge:#b9ad98;--tx:#2a2620;--mut:#8c8475;--acc:#18a077;--acctx:#0f7a5a;--hint:#c0562f;
+  --sel:#2f5a50;--seltx:#fff;--track:#e9dfcd;--fill:#18a077;--art:linear-gradient(135deg,#5fe0a8,#0c7a58);--r:12px;--ph:10px;--hf:ui-rounded,"SF Pro Rounded",-apple-system,sans-serif}
+.t-cart .vx-side{color:#e9f3ef}.t-cart .vx-side .vx-nav{color:#dcebe6}.t-cart .vx-side .vx-mut{color:#9dbdb3}
+.t-cart .vx-status{background:#284a42;border-color:#355e54;color:#e9f3ef}
+.t-cart .vx-reg b,.t-cart .vx-big{font-family:var(--hf);font-weight:700}
+.opt-title{margin:34px 0 4px}.opt-sub{margin:0 0 12px;opacity:.75}
+
+.t-cartd{--bg:#1f1b16;--bar:#26211a;--panel:#2b261e;--side:#142b26;--line:#3b3429;--edge:#000;--tx:#f3ebdc;--mut:#a39a88;--acc:#3ecf9d;--acctx:#63e0b4;--hint:#f0946a;
+  --sel:#24493f;--seltx:#fff;--track:#3b3429;--fill:#3ecf9d;--art:linear-gradient(135deg,#5fe0a8,#0c7a58);--r:12px;--ph:10px;--hf:ui-rounded,"SF Pro Rounded",-apple-system,sans-serif}
+.t-cartd .vx-side{color:#e9f3ef}.t-cartd .vx-side .vx-nav{color:#dcebe6}.t-cartd .vx-side .vx-mut{color:#8fb3a8}
+.t-cartd .vx-status{background:#1c3a33;border-color:#2b5248;color:#e9f3ef}
+.t-cartd .vx-reg b,.t-cartd .vx-big{font-family:var(--hf);font-weight:700}
+.vx-ring{width:70px;height:70px;border-radius:50%;background:conic-gradient(var(--acc) 31%,var(--track) 0);display:grid;place-items:center;flex:none}
+.vx-ring span{width:52px;height:52px;border-radius:50%;background:var(--side);display:grid;place-items:center;font-weight:700;font-size:15px;font-family:var(--hf);color:#fff}
+.vx-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.vx-pair{display:flex;gap:18px;align-items:flex-start}
+</style>
+<h2>Cartridge, in light and dark</h2>
+<p class="subtitle">The full window and the compact window in both modes. The app would follow the Mac's light or dark setting. Sample data only.</p>
+<template id="vx-t">
+<div class="vx">
+  <div class="vx-bar"><span class="vx-dot" style="background:#ff5f57"></span><span class="vx-dot" style="background:#febc2e"></span><span class="vx-dot" style="background:#28c840"></span><span style="margin-left:10px">Friday Night Async</span><span style="flex:1"></span><span class="vx-btn">◧ Compact</span></div>
+  <div class="vx-row">
+    <div class="vx-col vx-side">
+      <div class="vx-game"><div class="vx-art"></div><div><b>Pokémon Emerald</b><div class="vx-mut">Playing as Bridge</div></div></div>
+      <div class="vx-nav on"><span>Tracker</span><span class="vx-mut" style="color:inherit;opacity:.7">61 / 194</span></div>
+      <div class="vx-nav"><span>Items</span><span class="vx-mut">42</span></div>
+      <div class="vx-nav"><span>Hints</span><span class="vx-mut">3</span></div>
+      <div class="vx-nav"><span>Chat</span><span class="vx-mut">● 2</span></div>
+      <div style="flex:1;min-height:120px"></div>
+      <div class="vx-status"><span style="color:var(--acc)">●</span> Connected<div class="vx-mut">RetroArch · mGBA</div></div>
+    </div>
+    <div class="vx-col" style="flex:1">
+      <div style="padding:16px 18px;border-bottom:1px solid var(--line)">
+        <div class="vx-row" style="align-items:center;gap:14px;margin-bottom:12px"><b class="vx-big" style="font-size:17px">61 of 194 checks</b><div class="vx-prog"><i style="width:31%"></i></div><span class="vx-pill">23 available now</span></div>
+        <div class="vx-seg"><span class="on">Available</span><span>All</span><span>Done</span></div>
+      </div>
+      <div class="vx-reg"><b>▾ Route 102</b><div class="vx-prog"><i style="width:40%"></i></div><span class="vx-mut">2 / 5</span><span class="vx-pill">3 available</span></div>
+      <div class="vx-loc"><span class="vx-ck"></span>Item near the pond<span style="flex:1"></span><span class="vx-pill">available</span></div>
+      <div class="vx-loc"><span class="vx-ck"></span>Hidden item by the sign<span style="flex:1"></span><span class="vx-pill hint">hinted: Mara's Hookshot</span></div>
+      <div class="vx-loc"><span class="vx-ck d"></span><span class="vx-done">Item in the grass</span></div>
+      <div class="vx-reg"><b>▸ Petalburg Woods</b><div class="vx-prog"><i style="width:0%"></i></div><span class="vx-mut">0 / 6</span><span class="vx-pill">6 available</span></div>
+      <div class="vx-reg"><b>▸ Route 104</b><div class="vx-prog"><i style="width:50%"></i></div><span class="vx-mut">4 / 8</span><span class="vx-pill lock">needs Cut</span></div>
+      <div class="vx-reg" style="border:0"><b>▸ Rustboro City</b><div class="vx-prog"><i style="width:10%"></i></div><span class="vx-mut">1 / 10</span><span class="vx-pill">5 available</span></div>
+    </div>
+    <div class="vx-col" style="width:210px;border-left:1px solid var(--line);padding:16px 14px">
+      <p class="vx-h">Activity</p>
+      <div class="vx-feed">Received <b>HM01 Cut</b><small>from Mara · just now</small></div>
+      <div class="vx-feed">You sent <b>Master Sword</b><small>to Jun · 2 min ago</small></div>
+      <div class="vx-feed" style="border:0">Received <b>Rare Candy</b><small>from Jun · 9 min ago</small></div>
+    </div>
+  </div>
+</div>
+</template>
+<template id="vx-c">
+<div class="vx" style="width:310px;flex:none">
+  <div class="vx-bar"><span class="vx-dot" style="background:#ff5f57"></span><span class="vx-dot" style="background:#febc2e"></span><span class="vx-dot" style="background:#28c840"></span><span style="flex:1"></span><span class="vx-btn">◨ Full</span></div>
+  <div class="vx-side" style="width:auto;border:0;padding:14px;display:flex;flex-direction:row;gap:14px;align-items:center">
+    <div class="vx-ring"><span>31%</span></div>
+    <div><b class="vx-big" style="font-size:16px">61 of 194</b><div class="vx-mut">Pokémon Emerald · Bridge</div><div class="vx-mut" style="margin-top:4px"><span style="color:var(--acc)">●</span> Connected</div></div>
+  </div>
+  <div style="padding:14px">
+    <p class="vx-h">Available now · 23</p>
+    <div class="vx-card" style="margin-bottom:14px">
+      <div class="vx-reg" style="padding:9px 12px"><b style="flex:1;width:auto">Petalburg Woods</b><span class="vx-pill">6</span></div>
+      <div class="vx-reg" style="padding:9px 12px"><b style="flex:1;width:auto">Rustboro City</b><span class="vx-pill">5</span></div>
+      <div class="vx-reg" style="padding:9px 12px;border:0"><b style="flex:1;width:auto">Route 102</b><span class="vx-pill">3</span></div>
+    </div>
+    <p class="vx-h">Latest</p>
+    <div class="vx-feed">Received <b>HM01 Cut</b><small>from Mara · unlocks 9 checks</small></div>
+    <div class="vx-feed" style="border:0">You sent <b>Master Sword</b><small>to Jun · 2 min ago</small></div>
+  </div>
+  <div class="vx-row" style="border-top:1px solid var(--line);font-size:11px;text-align:center;color:var(--mut)"><span style="flex:1;padding:9px 0;color:var(--acctx);font-weight:600">Tracker</span><span style="flex:1;padding:9px 0">Items</span><span style="flex:1;padding:9px 0">Hints</span><span style="flex:1;padding:9px 0">Chat ●</span></div>
+</div>
+</template>
+<h3 class="opt-title">Light</h3>
+<div class="vx-pair"><div data-theme="t-cart" data-tpl="vx-t" style="flex:1"></div><div data-theme="t-cart" data-tpl="vx-c"></div></div>
+<h3 class="opt-title">Dark</h3>
+<p class="opt-sub">Warm espresso tones instead of cold grey, so it still feels like Cartridge; the sidebar keeps the game's colour.</p>
+<div class="vx-pair"><div data-theme="t-cartd" data-tpl="vx-t" style="flex:1"></div><div data-theme="t-cartd" data-tpl="vx-c"></div></div>
+<script>
+document.querySelectorAll('[data-theme]').forEach(function (el) {
+  var node = document.getElementById(el.dataset.tpl).content.firstElementChild.cloneNode(true);
+  node.classList.add(el.dataset.theme);
+  el.appendChild(node);
+});
+</script>

@@ -1,0 +1,6 @@
+__pycache__/
+.superpowers/
+.playwright-mcp/
+.build/
+helper/.dev/
+build/
