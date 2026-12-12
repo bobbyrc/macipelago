@@ -33,6 +33,7 @@ for arch in aarch64 x86_64; do
 done
 
 python3 "$ROOT/packaging/fuse.py" "$B/stage-arm64/python" "$B/stage-x86_64/python" "$RT/python"
+rm -rf "$B/stage-arm64" "$B/stage-x86_64"   # only fuse reads them
 
 git -C "$DEV/Archipelago" archive "$AP_COMMIT" | tar -x -C "$RT/Archipelago"
 cp -R "$DEV/Archipelago/worlds/tracker" "$RT/Archipelago/worlds/tracker"

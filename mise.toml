@@ -82,6 +82,10 @@ export SKIP_REQUIREMENTS_UPDATE=1
 exec ../venv/bin/python MultiServer.py --host 127.0.0.1 --port 38281 "$ROOM"/AP_*.zip
 '''
 
+[tasks.clean]
+description = "Delete build outputs (app/.build, build/); keeps the helper environment in helper/.dev"
+run = "rm -rf app/.build build"
+
 [tasks.app]
 description = "Build build/Pallago.app (ad-hoc signed unless PALLAGO_SIGN_IDENTITY is set)"
 run = "packaging/build-app.sh"
