@@ -53,6 +53,11 @@ class PlayTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("isn't an Archipelago patch file", out["error"])
 
+    def test_manifest_that_is_not_an_object(self):
+        code, out = self.run_main("info", self.patch_file(["not", "a", "manifest"]))
+        self.assertEqual(code, 1)
+        self.assertIn("isn't an Archipelago patch file", out["error"])
+
     def test_manifest_without_player(self):
         code, out = self.run_main("info", self.patch_file({"game": "Pokemon Emerald"}))
         self.assertEqual(code, 1)

@@ -32,6 +32,8 @@ def read_manifest(patch: str) -> dict:
             manifest = json.loads(z.read("archipelago.json"))
     except (OSError, KeyError, zipfile.BadZipFile, ValueError) as e:
         raise PlayError("This isn't an Archipelago patch file, or it is damaged.") from e
+    if not isinstance(manifest, dict):
+        raise PlayError("This isn't an Archipelago patch file, or it is damaged.")
     if not manifest.get("game") or not manifest.get("player_name"):
         raise PlayError("This patch file doesn't say which game or player it is for.")
     return {

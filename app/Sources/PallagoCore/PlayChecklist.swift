@@ -118,7 +118,7 @@ public func playChecklist(patch: PatchInfo, setup: PlaySetup) -> [ChecklistItem]
   if patch.server.isEmpty {
     let address = setup.roomAddress.trimmingCharacters(in: .whitespaces)
     items.append(ChecklistItem(row: .roomAddress, done: !address.isEmpty, title: "Room address",
-                               detail: address.isEmpty ? "Your host can tell you this, for example archipelago.gg:38281." : address))
+                               detail: "Your host can tell you this, for example archipelago.gg:38281."))
   }
   items.append(ChecklistItem(row: .retroArch, done: setup.retroArch != nil, title: "RetroArch",
                              detail: setup.retroArch == nil ? "The emulator that runs the game. It's free." : "Found"))
